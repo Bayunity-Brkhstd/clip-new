@@ -14,7 +14,7 @@ import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-CACHE_SCHEMA = "render-v1"
+CACHE_SCHEMA = "render-v2"
 _ASSET_FIELDS = ("bgm_file_path", "hook_sfx_file_path", "watermark_file_path")
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
 # Source files whose changes alter the rendered video.
@@ -22,6 +22,7 @@ _ENGINE_SOURCES = (
     "video_engine.py",
     "video/*.py",
     "services/render_service.py",
+    "services/frame_overlay.py",
     "services/caption_parser.py",
     "services/local_transcribe.py",
 )

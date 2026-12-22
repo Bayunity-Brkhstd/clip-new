@@ -21,6 +21,7 @@ from backend.config import (
 )
 from backend.schemas.render import RenderBatchRequest, RenderSettingsModel
 from backend.services import render_cache
+from backend.services.frame_overlay import render_frame_overlay_png
 from backend.video.audio_snap import find_pause_trims, shift_words
 from backend.services.caption_parser import words_for_range
 from backend.utils.text import is_twitch_url, extract_twitch_info, get_twitch_canonical_url, canonical_video_url, extract_video_id
@@ -493,6 +494,25 @@ async def render_single_batch_clip(
             clip_status["step_progress"] = min(100, int(frac * 100))
             clip_status["step_detail"] = f"Encoding video frame ({int(frac * 100)}%)..."
 
+        # Optional Creator / Quote Frame Template PNG Overlay
+        frame_overlay_path = None
+        raw_frame_cfg = getattr(settings, "frame_config", None)
+        if raw_frame_cfg and isinstance(raw_frame_cfg, dict) and str(raw_frame_cfg.get("templateId") or "none").lower() != "none":
+            try:
+                canvas_w_f = 1920 if (settings.aspect_ratio == "16:9_landscape") else 1080
+                canvas_h_f = 1080 if (settings.aspect_ratio == "16:9_landscape") else 1920
+                frame_png_path = str(TEMP_DIR / f"{batch_id}_clip_{idx}_frame.png")
+                frame_overlay_path = await asyncio.to_thread(
+                    render_frame_overlay_png,
+                    raw_frame_cfg,
+                    frame_png_path,
+                    canvas_w_f,
+                    canvas_h_f,
+                )
+            except Exception as f_ex:
+                logger.warning(f"Could not render frame overlay PNG: {f_ex}")
+                frame_overlay_path = None
+
         await asyncio.to_thread(
             render_clip_to_mp4,
             video_path=raw_path,
@@ -508,6 +528,7 @@ async def render_single_batch_clip(
             clip_duration=duration_sec,
             title_overlay_path=title_overlay_path,
             title_duration=settings.title_duration if settings.title_duration else "entire",
+            frame_overlay_path=frame_overlay_path,
             watermark_enabled=bool(settings.watermark_enabled),
             watermark_type=settings.watermark_type or "image",
             watermark_image_path=settings.watermark_file_path,

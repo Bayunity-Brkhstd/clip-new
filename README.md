@@ -89,7 +89,7 @@ npm run dev
 
 * **Web App:** [`http://localhost:5173`](http://localhost:5173)
 * **Backend API:** [`http://localhost:8000`](http://localhost:8000)
-* **API Documentation:** [`http://localhost:8000/docs`](http://localhost:8000/docs)
+* **API Documentation:** [`http://localhost:8000/docs`]
 
 ---
 
@@ -198,3 +198,6 @@ Distributed under the **MIT License**. Free for personal and commercial use!
 - **Rolling Gemini API (maks. 10 keys)** + **OpenAI-Compatible Custom Models** + **Time-Aligned Subtitle Cue Editor**.
 
 📖 Dokumentasi lengkap & changelog tersedia di [`dokumentasi/CHANGELOG_DAN_FITUR_BARU.md`](./dokumentasi/CHANGELOG_DAN_FITUR_BARU.md) dan [`dokumentasi/README.md`](./dokumentasi/README.md).
+
+
+[def]: http://localhost:8000/docs

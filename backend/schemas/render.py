@@ -67,6 +67,8 @@ class RenderSettingsModel(BaseModel):
     disable_seo: Optional[bool] = False
     # Low-RAM / No-GPU Optimization Mode (720p, ultrafast CPU, reduced memory)
     low_ram_mode: Optional[bool] = False
+    # Creator / Quote Frame Template Overlay
+    frame_config: Optional[Dict[str, Any]] = None
 
 class RenderBatchRequest(BaseModel):
     video_url: str

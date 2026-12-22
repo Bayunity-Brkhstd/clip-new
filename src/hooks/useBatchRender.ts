@@ -819,6 +819,7 @@ export function useBatchRender({
             title_box_style: settings.titleBoxStyle || 'none',
             disable_seo: Boolean(settings.disableSeo),
             low_ram_mode: Boolean(settings.lowRamMode),
+            frame_config: settings.frameConfig || null,
           },
           transcript: result.transcript,
         }),

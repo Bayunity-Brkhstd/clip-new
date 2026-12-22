@@ -3861,6 +3861,8 @@ def render_clip_to_mp4(
     # Title Overlay (for full-color emojis and styling)
     title_overlay_path: Optional[str] = None,
     title_duration: str = "entire",
+    # Creator / Quote Frame Template PNG overlay
+    frame_overlay_path: Optional[str] = None,
     # Watermark options
     watermark_enabled: bool = False,
     watermark_type: str = "image",
@@ -3968,6 +3970,17 @@ def render_clip_to_mp4(
     extra_input_args = []
     input_idx_counter = 1
     dur = max(1.0, float(clip_duration))
+
+    # 0. Apply Creator / Quote Frame Template Overlay (ribbons, speaker pill, script, bottom-center logo)
+    if frame_overlay_path and os.path.exists(frame_overlay_path):
+        f_idx = input_idx_counter
+        input_idx_counter += 1
+        extra_input_args.extend(["-i", str(frame_overlay_path)])
+        target_w_fc = 1920 if aspect_ratio == "16:9_landscape" else 1080
+        target_h_fc = 1080 if aspect_ratio == "16:9_landscape" else 1920
+        filter_chains.append(f"[{f_idx}:v]scale={target_w_fc}:{target_h_fc}[frame_proc]")
+        filter_chains.append(f"{out_video_map}[frame_proc]overlay=0:0[v_with_frame_overlay]")
+        out_video_map = "[v_with_frame_overlay]"
 
     # 1. Apply Title Overlay (Full-Color Emojis & Titles)
     if title_overlay_path and os.path.exists(title_overlay_path):
