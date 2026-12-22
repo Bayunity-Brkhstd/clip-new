@@ -619,7 +619,7 @@ export function useBatchRender({
                 subtitleOffsetSeconds: settings.subtitleOffsetSeconds,
                 subtitlePositionMode: settings.subtitlePositionMode,
                 subtitleCenterYPercent: settings.subtitleCenterYPercent,
-                streamerPreset: settings.streamerPreset === 'dual_face' ? 'none' : settings.streamerPreset,
+                streamerPreset: settings.streamerPreset,
                 facecamPosition: settings.facecamPosition || 'auto',
                 faceBox: settings.faceBox,
                 cropXPercent: settings.cropXPercent,

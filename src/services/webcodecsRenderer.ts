@@ -43,7 +43,7 @@ export interface WebCodecsRenderOptions {
   subtitlePositionMode?: SubtitlePositionMode;
   subtitleCenterYPercent?: number;
   // Streamer & Facecam
-  streamerPreset?: 'none' | 'split_top_cam' | 'pip_corner';
+  streamerPreset?: 'none' | 'split_top_cam' | 'pip_corner' | 'dual_face';
   facecamPosition?: string;
   faceBox?: { found?: boolean; cx: number; cy: number; w?: number; h?: number };
   cropXPercent?: number;
@@ -1416,8 +1416,34 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
       ctx.drawImage(bgCanvas, 0, 0, targetWidth, targetHeight);
     }
 
-    // Composite Foreground Video according to Streamer Preset & Aspect Ratio (100% parity with server NVENC engine)
-    if (!isLandscape && streamerPreset === 'split_top_cam') {
+    // Composite Foreground Video according to Streamer Preset & Aspect Ratio (100% parity with server engine)
+    if (!isLandscape && streamerPreset === 'dual_face') {
+      // 2-Speaker Top/Bottom Split (Left speaker -> Top half, Right speaker -> Bottom half)
+      const halfH = Math.round(targetHeight / 2);
+      const halfAspect = targetWidth / halfH; // e.g. 1080/960 = 1.125 (covers nicely)
+      const drawSpeakerHalf = (cxFrac: number, destY: number, destH: number) => {
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        if (vw <= 0 || vh <= 0) return;
+        let cropW = vh * halfAspect;
+        let cropH = vh;
+        if (cropW > vw * 0.6) {
+          // Keep crop focused on one half of a wide two-speaker shot
+          cropW = vw * 0.56;
+          cropH = Math.min(vh, cropW / halfAspect);
+        }
+        const sx = Math.max(0, Math.min(vw - cropW, vw * cxFrac - cropW / 2));
+        const sy = Math.max(0, Math.min(vh - cropH, (vh - cropH) * 0.35));
+        ctx.drawImage(video, sx, sy, cropW, cropH, 0, destY, targetWidth, destH);
+      };
+      drawSpeakerHalf(0.25, 0, halfH);
+      drawSpeakerHalf(0.75, halfH, targetHeight - halfH);
+      // Clean subtle divider line between top & bottom speaker
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+      ctx.fillRect(0, halfH - 2, targetWidth, 4);
+      ctx.restore();
+    } else if (!isLandscape && streamerPreset === 'split_top_cam') {
       if (aspectRatio === '16:9') {
         // 16:9 Split: top cam 1080x608, bottom gameplay 1080x608 (centered at Y=352)
         const camH = Math.min(video.videoHeight, Math.max(240, video.videoHeight * 0.38));

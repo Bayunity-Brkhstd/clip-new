@@ -2487,7 +2487,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
             </div>
             {streamerPreset === 'dual_face' && (
               <p style={{ marginTop: '0.6rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                {t.studio.streamerDualHint}
+                Dua pembicara (podcast/wawancara): pembicara kiri ditampilkan di setengah atas dan kanan di setengah bawah (aktif di <strong>Live Preview</strong>, <strong>Browser Client GPU</strong>, &amp; <strong>Server FFmpeg</strong>).
               </p>
             )}
 
@@ -5216,6 +5216,72 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {/* Dual Speaker (Top/Bottom) Live Split Overlay Indicator */}
+                {streamerPreset === 'dual_face' && aspectRatio === '9:16' && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      pointerEvents: 'none',
+                      zIndex: 26,
+                      display: 'flex',
+                      flexDirection: 'column',
+                    }}
+                  >
+                    <div
+                      style={{
+                        flex: 1,
+                        borderBottom: '2px solid rgba(0, 240, 255, 0.85)',
+                        boxShadow: '0 2px 10px rgba(0, 240, 255, 0.3)',
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        justifyContent: 'flex-start',
+                        padding: '10px 8px',
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: '9px',
+                          fontWeight: 800,
+                          letterSpacing: '0.05em',
+                          color: '#00f0ff',
+                          background: 'rgba(6, 12, 22, 0.82)',
+                          border: '1px solid rgba(0, 240, 255, 0.45)',
+                          borderRadius: 4,
+                          padding: '2px 6px',
+                          marginTop: '14%',
+                        }}
+                      >
+                        ▲ ATAS: PEMBICARA KIRI
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        flex: 1,
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        justifyContent: 'flex-start',
+                        padding: '6px 8px',
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: '9px',
+                          fontWeight: 800,
+                          letterSpacing: '0.05em',
+                          color: '#00f0ff',
+                          background: 'rgba(6, 12, 22, 0.82)',
+                          border: '1px solid rgba(0, 240, 255, 0.45)',
+                          borderRadius: 4,
+                          padding: '2px 6px',
+                        }}
+                      >
+                        ▼ BAWAH: PEMBICARA KANAN
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 {/* Creator / Dakwah Ribbon Frame Template Overlay */}
                 <FrameTemplateOverlay
