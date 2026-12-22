@@ -13,6 +13,7 @@ import { LanguageConfirmModal } from './components/modals/LanguageConfirmModal';
 import { ClipperMaintenanceModal } from './components/modals/ClipperMaintenanceModal';
 import { DeveloperPasscodeModal } from './components/modals/DeveloperPasscodeModal';
 import { GlobalClearModal } from './components/modals/GlobalClearModal';
+import { SetupMonitorModal } from './components/SetupMonitorModal';
 
 import { useSourceForm } from './hooks/useSourceForm';
 import { useVideoPlayer } from './hooks/useVideoPlayer';
@@ -643,6 +644,9 @@ export default function App() {
           onConfirm={executeGlobalClearTemp}
           isClearing={isClearingGlobalTemp}
         />
+
+        {/* Floating Setup Installer & Engine Readiness Monitor */}
+        <SetupMonitorModal />
       </div>
     </>
   );
