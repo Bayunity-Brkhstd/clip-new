@@ -701,6 +701,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
   const previewPlayerRef = useRef<any>(null);
   const directVideoRef = useRef<HTMLVideoElement | null>(null);
   const ambientVideoRef = useRef<HTMLVideoElement | null>(null);
+  const dualBottomVideoRef = useRef<HTMLVideoElement | null>(null);
   const trackingTimerRef = useRef<number | null>(null);
 
   // Keep selectedClips in sync if markedClips updates from outside (including 0 clips)
@@ -5100,7 +5101,14 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                   )}
 
                   {/* Content scaled by aspect ratio with real playable video */}
-                  <div className={`wireframe-content-box aspect-${aspectRatio.replace(':', '').replace('_', '')} ${streamerPreset === 'split_top_cam' ? 'split-mode' : ''}`}>
+                  <div
+                    className={`wireframe-content-box aspect-${aspectRatio.replace(':', '').replace('_', '')} ${streamerPreset === 'split_top_cam' ? 'split-mode' : ''}`}
+                    style={
+                      streamerPreset === 'dual_face' && aspectRatio === '9:16'
+                        ? { position: 'absolute', top: 0, left: 0, right: 0, height: '50%', width: '100%', overflow: 'hidden' }
+                        : undefined
+                    }
+                  >
                     <div className="wireframe-content-inner">
                       {/* HTML5 or YouTube Player slot - ALWAYS STABLY MOUNTED */}
                       {videoUrl && (videoUrl.endsWith('.mp4') || videoUrl.endsWith('.webm') || videoUrl.endsWith('.mov') || videoUrl.endsWith('.mkv') || videoUrl.includes('/api/video') || videoUrl.startsWith('blob:') || videoId?.startsWith('upload_') || videoId?.startsWith('gdrive_')) ? (
@@ -5125,21 +5133,31 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                             width: '100%',
                             height: '100%',
                             objectFit: isLandscape || aspectRatio === '16:9' ? 'contain' : 'cover',
-                            objectPosition: isLandscape ? 'center center' : `${previewCropPercent}% 50%`,
+                            objectPosition: isLandscape
+                              ? 'center center'
+                              : streamerPreset === 'dual_face' && aspectRatio === '9:16'
+                                ? '22% 40%'
+                                : `${previewCropPercent}% 50%`,
                             transition: 'object-position 0.3s ease-out'
                           }}
                           onTimeUpdate={(e) => {
-                            setCurrentTime(e.currentTarget.currentTime);
+                            const t = e.currentTarget.currentTime;
+                            setCurrentTime(t);
+                            if (dualBottomVideoRef.current && Math.abs(dualBottomVideoRef.current.currentTime - t) > 0.25) {
+                              dualBottomVideoRef.current.currentTime = t;
+                            }
                           }}
                           onPlay={() => {
                             setIsPlaying(true);
                             startTracking();
                             if (ambientVideoRef.current) ambientVideoRef.current.play().catch(() => {});
+                            if (dualBottomVideoRef.current) dualBottomVideoRef.current.play().catch(() => {});
                           }}
                           onPause={() => {
                             setIsPlaying(false);
                             stopTracking();
                             if (ambientVideoRef.current) ambientVideoRef.current.pause();
+                            if (dualBottomVideoRef.current) dualBottomVideoRef.current.pause();
                           }}
                           onEnded={() => {
                             if (isLooping && currentPreviewClip) {
@@ -5151,6 +5169,10 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                                 ambientVideoRef.current.currentTime = currentPreviewClip.start_time;
                                 ambientVideoRef.current.play().catch(() => {});
                               }
+                              if (dualBottomVideoRef.current) {
+                                dualBottomVideoRef.current.currentTime = currentPreviewClip.start_time;
+                                dualBottomVideoRef.current.play().catch(() => {});
+                              }
                             }
                           }}
                         />
@@ -5161,7 +5183,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                           style={{
                             opacity: playerReady ? 1 : 0,
                             transition: 'opacity 0.25s ease',
-                            ['--preview-crop-pct' as any]: previewCropPercent,
+                            ['--preview-crop-pct' as any]: streamerPreset === 'dual_face' && aspectRatio === '9:16' ? 22 : previewCropPercent,
                           }}
                         >
                           <div id="studio-twitch-iframe-slot"></div>
@@ -5173,7 +5195,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                           style={{
                             opacity: playerReady ? 1 : 0,
                             transition: 'opacity 0.25s ease',
-                            ['--preview-crop-pct' as any]: previewCropPercent,
+                            ['--preview-crop-pct' as any]: streamerPreset === 'dual_face' && aspectRatio === '9:16' ? 22 : previewCropPercent,
                           }}
                         >
                           <div id="studio-yt-iframe-slot"></div>
@@ -5215,6 +5237,54 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                       )}
                     </div>
                   </div>
+                  {/* Real Bottom Speaker Mirror for Dual-Face Live Preview (Right Speaker -> Bottom 50%) */}
+                  {streamerPreset === 'dual_face' && aspectRatio === '9:16' && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: '50%',
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        overflow: 'hidden',
+                        background: '#05080f',
+                        zIndex: 4,
+                        pointerEvents: 'none',
+                      }}
+                    >
+                      {videoUrl && (videoUrl.endsWith('.mp4') || videoUrl.endsWith('.webm') || videoUrl.endsWith('.mov') || videoUrl.endsWith('.mkv') || videoUrl.includes('/api/video') || videoUrl.startsWith('blob:') || videoId?.startsWith('upload_') || videoId?.startsWith('gdrive_')) ? (
+                        <video
+                          ref={dualBottomVideoRef}
+                          src={videoUrl ? encodeURI(videoUrl) : `/api/video/${encodeURIComponent(videoId || '')}`}
+                          playsInline
+                          muted
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                            objectPosition: '78% 40%',
+                          }}
+                        />
+                      ) : (!isTwitch && videoId) ? (
+                        <iframe
+                          key={`dual_yt_${videoId}_${Math.floor(clipStart)}_${isPlaying ? 'play' : 'pause'}`}
+                          src={`https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=${isPlaying ? 1 : 0}&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&start=${Math.max(0, Math.floor(currentTime || clipStart))}`}
+                          title="Dual speaker bottom preview"
+                          allow="autoplay; encrypted-media"
+                          style={{
+                            position: 'absolute',
+                            top: '50%',
+                            left: '50%',
+                            width: '210%',
+                            height: '115%',
+                            border: 'none',
+                            transform: 'translate(-73%, -50%)',
+                            pointerEvents: 'none',
+                          }}
+                        />
+                      ) : null}
+                    </div>
+                  )}
                 </div>
 
                 {/* Dual Speaker (Top/Bottom) Live Split Overlay Indicator */}
