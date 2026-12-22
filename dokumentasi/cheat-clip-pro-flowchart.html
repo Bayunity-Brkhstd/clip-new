@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cheat Clip Pro — System Workflow Flowchart</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --panel: rgba(17, 24, 39, 0.86);
+      --border: rgba(148, 163, 184, 0.2);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+
+      --purple-bg: rgba(139, 92, 246, 0.16);
+      --purple-border: #a855f7;
+      --purple-glow: rgba(168, 85, 247, 0.3);
+
+      --blue-bg: rgba(59, 130, 246, 0.14);
+      --blue-border: #3b82f6;
+      --blue-glow: rgba(59, 130, 246, 0.25);
+
+      --yellow-bg: rgba(245, 158, 11, 0.15);
+      --yellow-border: #f59e0b;
+      --yellow-glow: rgba(245, 158, 11, 0.28);
+
+      --line: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg);
+      background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1.2px, transparent 1.2px);
+      background-size: 26px 26px;
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      padding: 28px 20px 48px;
+    }
+
+    .page-header {
+      max-width: 1200px;
+      margin: 0 auto 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .title-block h1 {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      background: linear-gradient(135deg, #60a5fa, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 4px;
+    }
+
+    .title-block p {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .layout {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 290px;
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* Flowchart Container */
+    .flow-stage {
+      position: relative;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 36px 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      overflow-x: auto;
+    }
+
+    .flow-grid {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 44px;
+      min-width: 640px;
+    }
+
+    svg#flow-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .arrow-path {
+      fill: none;
+      stroke: #64748b;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .arrow-path.yes {
+      stroke: #34d399;
+    }
+
+    .arrow-path.no {
+      stroke: #f472b6;
+    }
+
+    .arrow-path.backend {
+      stroke: #60a5fa;
+    }
+
+    .arrow-path.client {
+      stroke: #fbbf24;
+    }
+
+    .edge-label {
+      font-size: 11px;
+      font-weight: 700;
+      fill: #e2e8f0;
+      paint-order: stroke;
+      stroke: #0f172a;
+      stroke-width: 5px;
+      stroke-linejoin: round;
+    }
+
+    /* Node Styles */
+    .node-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+    }
+
+    .branch-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 84px;
+      width: 100%;
+      max-width: 720px;
+      align-items: center;
+    }
+
+    .branch-col {
+      display: flex;
+      justify-content: center;
+    }
+
+    .flow-node {
+      position: relative;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .flow-node:hover {
+      transform: translateY(-2px);
+    }
+
+    /* Pill Start / End */
+    .node-pill {
+      padding: 13px 28px;
+      border-radius: 999px;
+      background: var(--purple-bg);
+      border: 1.5px solid var(--purple-border);
+      box-shadow: 0 0 24px var(--purple-glow);
+      text-align: center;
+      min-width: 240px;
+    }
+
+    .node-pill .node-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f3e8ff;
+    }
+
+    /* Process Blue */
+    .node-process {
+      padding: 14px 22px;
+      border-radius: 14px;
+      background: var(--blue-bg);
+      border: 1.5px solid var(--blue-border);
+      box-shadow: 0 0 22px var(--blue-glow);
+      text-align: center;
+      min-width: 280px;
+      max-width: 360px;
+    }
+
+    .node-process.compact {
+      min-width: 220px;
+      max-width: 270px;
+      padding: 13px 16px;
+    }
+
+    .node-process .node-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #eff6ff;
+      margin-bottom: 3px;
+    }
+
+    .node-process .node-sub {
+      font-size: 11.5px;
+      color: #bfdbfe;
+      opacity: 0.85;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* Decision Diamond */
+    .diamond-shell {
+      position: relative;
+      width: 170px;
+      height: 170px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .diamond-shape {
+      position: absolute;
+      width: 124px;
+      height: 124px;
+      transform: rotate(45deg);
+      border-radius: 14px;
+      background: var(--yellow-bg);
+      border: 1.5px solid var(--yellow-border);
+      box-shadow: 0 0 26px var(--yellow-glow);
+    }
+
+    .diamond-label {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      padding: 0 12px;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: #fef3c7;
+      max-width: 135px;
+    }
+
+    /* Legend Panel */
+    .legend-panel {
+      position: sticky;
+      top: 24px;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.4);
+    }
+
+    .legend-panel h2 {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .legend-panel p.lead {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 18px;
+      line-height: 1.45;
+    }
+
+    .legend-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .swatch-pill {
+      width: 44px;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--purple-bg);
+      border: 1.5px solid var(--purple-border);
+      flex-shrink: 0;
+    }
+
+    .swatch-rect {
+      width: 44px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--blue-bg);
+      border: 1.5px solid var(--blue-border);
+      flex-shrink: 0;
+    }
+
+    .swatch-diamond-wrap {
+      width: 44px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .swatch-diamond {
+      width: 22px;
+      height: 22px;
+      transform: rotate(45deg);
+      border-radius: 4px;
+      background: var(--yellow-bg);
+      border: 1.5px solid var(--yellow-border);
+    }
+
+    .legend-text strong {
+      display: block;
+      font-size: 13px;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+
+    .legend-text span {
+      display: block;
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .legend-divider {
+      height: 1px;
+      background: rgba(148, 163, 184, 0.16);
+      margin: 18px 0;
+    }
+
+    .stack-mini {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .stack-tag {
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #cbd5e1;
+    }
+
+    @media (max-width: 980px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      .legend-panel {
+        position: static;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="page-header">
+    <div class="title-block">
+      <h1>Cheat Clip Pro — Flowchart Alur Kerja Sistem</h1>
+      <p>Alur pemrosesan video dari input sumber hingga batch render &amp; ekspor siap unggah</p>
+    </div>
+  </header>
+
+  <div class="layout">
+    <section class="flow-stage" id="flow-stage">
+      <svg id="flow-svg" aria-hidden="true">
+        <defs>
+          <marker id="arrow-default" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+          </marker>
+          <marker id="arrow-yes" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+          </marker>
+          <marker id="arrow-no" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#f472b6" />
+          </marker>
+          <marker id="arrow-backend" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa" />
+          </marker>
+          <marker id="arrow-client" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+          </marker>
+        </defs>
+      </svg>
+
+      <div class="flow-grid" id="flow-grid">
+        <!-- 1. Start -->
+        <div class="node-wrap">
+          <div class="flow-node node-pill" id="n-start">
+            <div class="node-title">Mulai</div>
+          </div>
+        </div>
+
+        <!-- 2. Input Video -->
+        <div class="node-wrap">
+          <div class="flow-node node-process" id="n-input">
+            <div class="node-title">Input Video: YouTube / Google Drive / Lokal</div>
+            <div class="node-sub">youtube_service.py • gdrive_service.py • routers/media.py</div>
+          </div>
+        </div>
+
+        <!-- 3. Download & Ekstraksi Audio -->
+        <div class="node-wrap">
+          <div class="flow-node node-process" id="n-download">
+            <div class="node-title">Download &amp; Ekstraksi Audio</div>
+            <div class="node-sub">cookies.py • proxy.py • audioExtractor.ts</div>
+          </div>
+        </div>
+
+        <!-- 4. Analisis AI & Heatmap -->
+        <div class="node-wrap">
+          <div class="flow-node node-process" id="n-ai">
+            <div class="node-title">Analisis AI &amp; Heatmap Timeline</div>
+            <div class="node-sub">ai_service.py • key_rotator.py • heatmap.py</div>
+          </div>
+        </div>
+
+        <!-- 5. Keputusan Deteksi Wajah -->
+        <div class="node-wrap">
+          <div class="flow-node diamond-shell" id="n-face-dec">
+            <div class="diamond-shape"></div>
+            <div class="diamond-label">Deteksi Wajah Otomatis?</div>
+          </div>
+        </div>
+
+        <!-- 5a & 5b Branches -->
+        <div class="branch-row">
+          <div class="branch-col">
+            <div class="flow-node node-process compact" id="n-face-yes">
+              <div class="node-title">Auto-Framing 9:16 via YuNet / Haar</div>
+              <div class="node-sub">face_detection_yunet.onnx</div>
+            </div>
+          </div>
+          <div class="branch-col">
+            <div class="flow-node node-process compact" id="n-face-no">
+              <div class="node-title">Manual Crop / Framing</div>
+              <div class="node-sub">Custom aspect ratio</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. Clip Studio -->
+        <div class="node-wrap">
+          <div class="flow-node node-process" id="n-studio">
+            <div class="node-title">Clip Studio: Edit Trimmer &amp; Subtitle</div>
+            <div class="node-sub">ClipTrimmerModal.tsx • SubtitleCueEditor.tsx</div>
+          </div>
+        </div>
+
+        <!-- 7. Keputusan Mode Render -->
+        <div class="node-wrap">
+          <div class="flow-node diamond-shell" id="n-render-dec">
+            <div class="diamond-shape"></div>
+            <div class="diamond-label">Pilih Mode Render?</div>
+          </div>
+        </div>
+
+        <!-- 7a & 7b Branches -->
+        <div class="branch-row">
+          <div class="branch-col">
+            <div class="flow-node node-process compact" id="n-render-backend">
+              <div class="node-title">Python video_engine.py</div>
+              <div class="node-sub">Backend FastAPI • render_service.py</div>
+            </div>
+          </div>
+          <div class="branch-col">
+            <div class="flow-node node-process compact" id="n-render-client">
+              <div class="node-title">WebCodecs Renderer</div>
+              <div class="node-sub">clientRenderer.ts • webcodecsRenderer.ts</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8. Batch Render Queue -->
+        <div class="node-wrap">
+          <div class="flow-node node-process" id="n-batch">
+            <div class="node-title">Batch Render Queue &amp; SSE Progress</div>
+            <div class="node-sub">BatchRenderProgressModal.tsx • utils/sse.py</div>
+          </div>
+        </div>
+
+        <!-- 9. End -->
+        <div class="node-wrap">
+          <div class="flow-node node-pill" id="n-end">
+            <div class="node-title">Selesai: Ekspor Video Siap Upload</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Legend / Key Panel -->
+    <aside class="legend-panel" aria-label="Legend Flowchart">
+      <h2>Legend / Key</h2>
+      <p class="lead">Panduan arti bentuk dan warna pada diagram alur kerja sistem Cheat Clip Pro.</p>
+
+      <div class="legend-list">
+        <div class="legend-item">
+          <div class="swatch-pill"></div>
+          <div class="legend-text">
+            <strong>Start / End (Pill Ungu)</strong>
+            <span>Titik awal alur kerja dan hasil akhir video siap unggah.</span>
+          </div>
+        </div>
+
+        <div class="legend-item">
+          <div class="swatch-rect"></div>
+          <div class="legend-text">
+            <strong>Proses (Kotak Biru)</strong>
+            <span>Tahapan pemrosesan data, AI, pengeditan, atau rendering.</span>
+          </div>
+        </div>
+
+        <div class="legend-item">
+          <div class="swatch-diamond-wrap">
+            <div class="swatch-diamond"></div>
+          </div>
+          <div class="legend-text">
+            <strong>Keputusan (Belah Ketupat Kuning)</strong>
+            <span>Percabangan kondisi berdasarkan deteksi wajah atau mode render.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="legend-divider"></div>
+
+      <h2>Tech Stack Inti</h2>
+      <p class="lead" style="margin-bottom: 10px;">Komponen utama yang menjalankan alur di atas:</p>
+      <div class="stack-mini">
+        <span class="stack-tag">React + TS + Vite</span>
+        <span class="stack-tag">Electron</span>
+        <span class="stack-tag">Python FastAPI</span>
+        <span class="stack-tag">YuNet ONNX &amp; Haar</span>
+        <span class="stack-tag">OpenRouter AI</span>
+        <span class="stack-tag">WebCodecs + SSE</span>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const stage = document.getElementById('flow-stage');
+    const svg = document.getElementById('flow-svg');
+
+    function getBox(id) {
+      const el = document.getElementById(id);
+      const stageRect = stage.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const scrollLeft = stage.scrollLeft;
+      const scrollTop = stage.scrollTop;
+
+      const left = r.left - stageRect.left + scrollLeft;
+      const top = r.top - stageRect.top + scrollTop;
+      return {
+        left,
+        top,
+        right: left + r.width,
+        bottom: top + r.height,
+        cx: left + r.width / 2,
+        cy: top + r.height / 2,
+        width: r.width,
+        height: r.height
+      };
+    }
+
+    function addPath(d, cls = '', marker = 'url(#arrow-default)') {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('class', `arrow-path ${cls}`.trim());
+      path.setAttribute('marker-end', marker);
+      svg.appendChild(path);
+    }
+
+    function addLabel(x, y, text) {
+      const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      t.setAttribute('x', x);
+      t.setAttribute('y', y);
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('class', 'edge-label');
+      t.textContent = text;
+      svg.appendChild(t);
+    }
+
+    function drawArrows() {
+      // Remove previous paths/labels while keeping <defs>
+      svg.querySelectorAll('path.arrow-path, text.edge-label').forEach((n) => n.remove());
+
+      const start = getBox('n-start');
+      const input = getBox('n-input');
+      const download = getBox('n-download');
+      const ai = getBox('n-ai');
+      const faceDec = getBox('n-face-dec');
+      const faceYes = getBox('n-face-yes');
+      const faceNo = getBox('n-face-no');
+      const studio = getBox('n-studio');
+      const renderDec = getBox('n-render-dec');
+      const renderBackend = getBox('n-render-backend');
+      const renderClient = getBox('n-render-client');
+      const batch = getBox('n-batch');
+      const end = getBox('n-end');
+
+      // Straight vertical connectors
+      addPath(`M ${start.cx} ${start.bottom} L ${input.cx} ${input.top - 4}`);
+      addPath(`M ${input.cx} ${input.bottom} L ${download.cx} ${download.top - 4}`);
+      addPath(`M ${download.cx} ${download.bottom} L ${ai.cx} ${ai.top - 4}`);
+      addPath(`M ${ai.cx} ${ai.bottom} L ${faceDec.cx} ${faceDec.top - 2}`);
+
+      // Face Decision -> Ya / Tidak
+      addPath(
+        `M ${faceDec.left + 8} ${faceDec.cy} L ${faceYes.cx} ${faceDec.cy} L ${faceYes.cx} ${faceYes.top - 4}`,
+        'yes',
+        'url(#arrow-yes)'
+      );
+      addLabel((faceDec.left + faceYes.cx) / 2, faceDec.cy - 8, 'Ya');
+
+      addPath(
+        `M ${faceDec.right - 8} ${faceDec.cy} L ${faceNo.cx} ${faceDec.cy} L ${faceNo.cx} ${faceNo.top - 4}`,
+        'no',
+        'url(#arrow-no)'
+      );
+      addLabel((faceDec.right + faceNo.cx) / 2, faceDec.cy - 8, 'Tidak');
+
+      // Face Branches -> Studio
+      const mergeY1 = studio.top - 22;
+      addPath(
+        `M ${faceYes.cx} ${faceYes.bottom} L ${faceYes.cx} ${mergeY1} L ${studio.cx - 40} ${mergeY1} L ${studio.cx - 40} ${studio.top - 4}`,
+        'yes',
+        'url(#arrow-yes)'
+      );
+      addPath(
+        `M ${faceNo.cx} ${faceNo.bottom} L ${faceNo.cx} ${mergeY1} L ${studio.cx + 40} ${mergeY1} L ${studio.cx + 40} ${studio.top - 4}`,
+        'no',
+        'url(#arrow-no)'
+      );
+
+      // Studio -> Render Decision
+      addPath(`M ${studio.cx} ${studio.bottom} L ${renderDec.cx} ${renderDec.top - 2}`);
+
+      // Render Decision -> Backend / Client
+      addPath(
+        `M ${renderDec.left + 8} ${renderDec.cy} L ${renderBackend.cx} ${renderDec.cy} L ${renderBackend.cx} ${renderBackend.top - 4}`,
+        'backend',
+        'url(#arrow-backend)'
+      );
+      addLabel((renderDec.left + renderBackend.cx) / 2, renderDec.cy - 8, 'Backend');
+
+      addPath(
+        `M ${renderDec.right - 8} ${renderDec.cy} L ${renderClient.cx} ${renderDec.cy} L ${renderClient.cx} ${renderClient.top - 4}`,
+        'client',
+        'url(#arrow-client)'
+      );
+      addLabel((renderDec.right + renderClient.cx) / 2, renderDec.cy - 8, 'Client');
+
+      // Render Branches -> Batch
+      const mergeY2 = batch.top - 22;
+      addPath(
+        `M ${renderBackend.cx} ${renderBackend.bottom} L ${renderBackend.cx} ${mergeY2} L ${batch.cx - 40} ${mergeY2} L ${batch.cx - 40} ${batch.top - 4}`,
+        'backend',
+        'url(#arrow-backend)'
+      );
+      addPath(
+        `M ${renderClient.cx} ${renderClient.bottom} L ${renderClient.cx} ${mergeY2} L ${batch.cx + 40} ${mergeY2} L ${batch.cx + 40} ${batch.top - 4}`,
+        'client',
+        'url(#arrow-client)'
+      );
+
+      // Batch -> End
+      addPath(`M ${batch.cx} ${batch.bottom} L ${end.cx} ${end.top - 4}`);
+    }
+
+    window.addEventListener('load', drawArrows);
+    window.addEventListener('resize', drawArrows);
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(drawArrows).observe(stage);
+    }
+    requestAnimationFrame(drawArrows);
+  </script>
+</body>
+</html>
