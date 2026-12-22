@@ -10,7 +10,7 @@ from backend.config import logger
 def parse_api_keys(raw: Union[str, List[str], None]) -> List[str]:
     """
     Parses a string or list containing one or more API keys.
-    Supports comma-separated, semicolon-separated, newline-separated, or space-separated keys.
+    Supports comma-, semicolon-, newline-, and tab-separated keys.
     Deduplicates keys while preserving the original input order.
     """
     if not raw:

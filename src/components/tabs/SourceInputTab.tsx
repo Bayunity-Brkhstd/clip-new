@@ -185,6 +185,12 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
   setError,
 }) => {
   const { t } = useLanguage();
+  const geminiKeyCount = new Set(
+    apiKey
+      .split(/[,;\n\r\t]+/)
+      .map((key) => key.trim().replace(/^['"\[\]]+|['"\[\]]+$/g, ''))
+      .filter(Boolean),
+  ).size;
   const [isManualCustomModel, setIsManualCustomModel] = React.useState(false);
   const [hasScannedCustomModels, setHasScannedCustomModels] = React.useState(false);
 
@@ -1065,6 +1071,15 @@ export const SourceInputTab: React.FC<SourceInputTabProps> = ({
                         revealLabel={t.form.revealKey}
                         maskLabel={t.form.maskKey}
                       />
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                        {t.form.geminiMultiKeyHint}
+                      </span>
+                      {geminiKeyCount > 0 && (
+                        <span style={{ fontSize: '0.72rem', color: geminiKeyCount > 10 ? '#ff1e27' : 'var(--text-muted)' }}>
+                          {geminiKeyCount}/10 {t.form.geminiKeysCount}
+                          {geminiKeyCount > 10 && ` — ${t.form.geminiKeyLimitWarning}`}
+                        </span>
+                      )}
                       {!apiKey.trim() && (
                         <span style={{ fontSize: '0.75rem', color: '#ff1e27', display: 'flex', alignItems: 'center', gap: '0.3rem', fontWeight: 600 }}>
                           <AlertTriangle size={13} color="#ff1e27" />
