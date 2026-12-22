@@ -21,7 +21,7 @@ from backend.config import (
 )
 from backend.schemas.render import RenderBatchRequest, RenderSettingsModel
 from backend.services import render_cache
-from backend.services.frame_overlay import render_frame_overlay_png
+from backend.services.frame_overlay import render_frame_overlay_png, render_title_box_overlay_png
 from backend.video.audio_snap import find_pause_trims, shift_words
 from backend.services.caption_parser import words_for_range
 from backend.utils.text import is_twitch_url, extract_twitch_info, get_twitch_canonical_url, canonical_video_url, extract_video_id
@@ -350,9 +350,39 @@ async def render_single_batch_clip(
         skip_ass_title = False
         duration_sec = max(1.0, end_t - start_t - trim_start - trim_end)
 
-        # Check if title has emoji -> render transparent color emoji PNG overlay (skip when animated title template is active)
+        # Check if styled Title Box (highlight_box, pill, neon_bar, quote_card) OR emoji -> render crisp PNG overlay
         _has_title_anim = bool(getattr(settings, "title_animation", "none") and str(getattr(settings, "title_animation", "none")).lower() != "none")
-        if display_title and settings.title_position != "none" and has_emoji(display_title) and not _has_title_anim:
+        _title_box_style = str(getattr(settings, "title_box_style", "none") or "none").strip().lower()
+        if display_title and settings.title_position != "none" and _title_box_style != "none":
+            title_png_filename = f"{batch_id}_clip_{idx}_titlebox.png"
+            title_png_path = str(TEMP_DIR / title_png_filename)
+            try:
+                canvas_w = 1920 if (settings.aspect_ratio == "16:9_landscape") else 1080
+                canvas_h = 1080 if (settings.aspect_ratio == "16:9_landscape") else 1920
+                from backend.video_engine import wrap_title_smart
+                rendered_overlay = await asyncio.to_thread(
+                    render_title_box_overlay_png,
+                    title_text=display_title,
+                    output_png_path=title_png_path,
+                    box_style=_title_box_style,
+                    accent_color=getattr(settings, "title_accent_color", None) or "#00F0FF",
+                    font_name=settings.title_font or settings.caption_font or "Outfit",
+                    font_size_px=settings.title_font_size_px,
+                    font_size_preset=settings.title_font_size or settings.font_size or "medium",
+                    text_case=settings.title_text_case or settings.text_case or "uppercase",
+                    title_y_percent=settings.title_y_percent,
+                    title_x_percent=getattr(settings, "title_x_percent", 50.0),
+                    canvas_w=canvas_w,
+                    canvas_h=canvas_h,
+                    wrap_title_fn=wrap_title_smart,
+                )
+                if rendered_overlay and os.path.exists(rendered_overlay):
+                    title_overlay_path = rendered_overlay
+                    skip_ass_title = True
+                    logger.info(f"Rendered styled title box PNG overlay ({_title_box_style}): {title_overlay_path}")
+            except Exception as ex:
+                logger.warning(f"Could not render styled title box overlay: {ex}")
+        elif display_title and settings.title_position != "none" and has_emoji(display_title) and not _has_title_anim:
             title_png_filename = f"{batch_id}_clip_{idx}_title.png"
             title_png_path = str(TEMP_DIR / title_png_filename)
             try:

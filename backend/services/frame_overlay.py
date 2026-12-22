@@ -269,3 +269,174 @@ def render_frame_overlay_png(
     os.makedirs(os.path.dirname(output_png_path) or ".", exist_ok=True)
     img.save(output_png_path, format="PNG")
     return output_png_path
+
+
+def render_title_box_overlay_png(
+    title_text: str,
+    output_png_path: str,
+    box_style: str = "neon_bar",
+    accent_color: str = "#00F0FF",
+    font_name: str = "Outfit",
+    font_size_px: Optional[int] = None,
+    font_size_preset: str = "medium",
+    text_case: str = "uppercase",
+    title_y_percent: Optional[float] = None,
+    title_x_percent: Optional[float] = 50.0,
+    canvas_w: int = 1080,
+    canvas_h: int = 1920,
+    wrap_title_fn=None,
+) -> Optional[str]:
+    """
+    Renders a pixel-crisp transparent PNG containing the styled Title Box
+    (highlight_box, pill, neon_bar, quote_card) + text so FFmpeg renders the
+    EXACT rectangular/capsule/card box seen in the Live Preview.
+    """
+    style = (box_style or "none").strip().lower()
+    if style == "none" or not title_text or not title_text.strip():
+        return None
+
+    # Apply letter case
+    raw = title_text.strip()
+    if text_case == "uppercase":
+        cased = raw.upper()
+    elif text_case == "lowercase":
+        cased = raw.lower()
+    elif text_case == "capitalize":
+        cased = raw.title()
+    else:
+        cased = raw
+
+    if wrap_title_fn is not None:
+        formatted, _ = wrap_title_fn(cased, max_single_len=20)
+        lines = [l.strip() for l in str(formatted).replace("\\N", "\n").split("\n") if l.strip()]
+    else:
+        # Simple balanced 2-line wrap
+        words = cased.split()
+        if len(cased) > 22 and len(words) > 1:
+            mid = len(words) // 2
+            lines = [" ".join(words[:mid]), " ".join(words[mid:])]
+        else:
+            lines = [cased]
+    if not lines:
+        return None
+
+    is_landscape = canvas_w > canvas_h
+    if font_size_px and int(font_size_px) > 0:
+        fsize = int(font_size_px)
+        if is_landscape:
+            fsize = max(24, int(round(fsize * (1080.0 / 1920.0))))
+    else:
+        preset = (font_size_preset or "medium").lower()
+        fsize = 50 if preset == "small" else (92 if preset == "big" else 70)
+        if is_landscape:
+            fsize = int(round(fsize * 0.65))
+
+    clean_font = (font_name or "Outfit").replace(".ttf", "").replace(".otf", "").strip()
+    if style == "quote_card":
+        font_candidates = ["Archivo Black.ttf", "Montserrat.ttf", "Impact.ttf", "Outfit.ttf", "arialbd.ttf"]
+    else:
+        font_candidates = [f"{clean_font}.ttf", f"{clean_font}.otf", "Outfit.ttf", "Montserrat.ttf", "arialbd.ttf"]
+
+    img = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+
+    max_allowed_w = int(canvas_w * 0.86)
+    font = _load_font(font_candidates, fsize)
+
+    def measure_lines(f):
+        widths = []
+        heights = []
+        bboxes = []
+        for l in lines:
+            bb = draw.textbbox((0, 0), l, font=f)
+            widths.append(bb[2] - bb[0])
+            heights.append(bb[3] - bb[1])
+            bboxes.append(bb)
+        return widths, heights, bboxes
+
+    widths, heights, bboxes = measure_lines(font)
+    max_lw = max(widths) if widths else 100
+    if max_lw > max_allowed_w and max_lw > 0:
+        fsize = max(22, int(fsize * (max_allowed_w / max_lw)))
+        font = _load_font(font_candidates, fsize)
+        widths, heights, bboxes = measure_lines(font)
+        max_lw = max(widths) if widths else 100
+
+    line_h = int(round(fsize * 1.15))
+    text_block_h = line_h * len(lines)
+
+    is_highlight = style == "highlight_box"
+    is_pill = style == "pill"
+    is_neon_bar = style == "neon_bar"
+    is_quote_card = style == "quote_card"
+
+    pad_x = int(round(fsize * (0.72 if is_quote_card else 0.48)))
+    pad_top = int(round(fsize * (0.44 if is_quote_card else 0.24)))
+    pad_bot = int(round(fsize * (0.56 if is_quote_card else 0.24)))
+
+    box_w = max_lw + pad_x * 2
+    box_h = text_block_h + pad_top + pad_bot
+
+    y_pct = float(title_y_percent) if title_y_percent is not None else (8.0 if is_landscape else 14.5)
+    x_pct = float(title_x_percent) if title_x_percent is not None else 50.0
+    cx = int(round(canvas_w * (x_pct / 100.0)))
+    by = max(8, min(canvas_h - box_h - 8, int(round(canvas_h * (y_pct / 100.0)))))
+    bx = max(8, min(canvas_w - box_w - 8, cx - box_w // 2))
+
+    accent_rgba = _hex_to_rgba(accent_color or "#00F0FF", 1.0)
+    layer = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
+    ldraw = ImageDraw.Draw(layer)
+
+    if is_highlight:
+        r = max(6, int(round(fsize * 0.22)))
+        ldraw.rounded_rectangle([bx, by, bx + box_w, by + box_h], radius=r, fill=accent_rgba)
+        txt_color = (11, 15, 25, 255)
+    elif is_pill:
+        r = box_h // 2
+        border_w = max(2, int(round(fsize * 0.05)))
+        ldraw.rounded_rectangle(
+            [bx, by, bx + box_w, by + box_h],
+            radius=r,
+            fill=(8, 10, 18, 224),
+            outline=(255, 255, 255, 58),
+            width=border_w,
+        )
+        txt_color = (255, 255, 255, 255)
+    elif is_neon_bar:
+        bar_w = max(6, int(round(fsize * 0.16)))
+        # Translucent dark background box (matches Live Preview)
+        ldraw.rectangle([bx, by, bx + box_w, by + box_h], fill=(0, 0, 0, 165))
+        # Left & right accent neon bars
+        ldraw.rectangle([bx, by, bx + bar_w, by + box_h], fill=accent_rgba)
+        ldraw.rectangle([bx + box_w - bar_w, by, bx + box_w, by + box_h], fill=accent_rgba)
+        txt_color = (255, 255, 255, 255)
+    elif is_quote_card:
+        r = max(10, int(round(fsize * 0.55)))
+        offset_y = max(6, int(round(fsize * 0.24)))
+        border_w = max(3, int(round(fsize * 0.1)))
+        # Offset top accent outline
+        ldraw.rounded_rectangle([bx, by - offset_y, bx + box_w, by + box_h - offset_y], radius=r, fill=accent_rgba)
+        # Main dark card
+        ldraw.rounded_rectangle([bx, by, bx + box_w, by + box_h], radius=r, fill=(11, 20, 32, 255), outline=accent_rgba, width=border_w)
+        # Bottom-left small accent bar
+        bar_h = max(10, int(round(fsize * 0.36)))
+        bar_w = int(round(box_w * 0.28))
+        bar_x = bx + int(round(box_w * 0.06))
+        bar_y = by + box_h - int(round(bar_h * 0.55))
+        ldraw.rounded_rectangle([bar_x, bar_y, bar_x + bar_w, bar_y + bar_h], radius=6, fill=accent_rgba)
+        txt_color = (255, 255, 255, 255)
+    else:
+        txt_color = (255, 255, 255, 255)
+
+    for i, line in enumerate(lines):
+        lw = widths[i]
+        lh = heights[i]
+        bb = bboxes[i]
+        lx = bx + (box_w - lw) // 2 - bb[0]
+        ly = by + pad_top + i * line_h + (line_h - lh) // 2 - bb[1]
+        ldraw.text((lx, ly), line, font=font, fill=txt_color)
+
+    img = Image.alpha_composite(img, layer)
+    os.makedirs(os.path.dirname(output_png_path) or ".", exist_ok=True)
+    img.save(output_png_path, format="PNG")
+    return output_png_path
