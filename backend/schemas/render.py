@@ -65,6 +65,8 @@ class RenderSettingsModel(BaseModel):
     title_accent_color: Optional[str] = "#00F0FF"
     title_box_style: Optional[str] = "none"  # "none" | "pill" | "highlight_box" | "neon_bar" | "quote_card"
     disable_seo: Optional[bool] = False
+    # Low-RAM / No-GPU Optimization Mode (720p, ultrafast CPU, reduced memory)
+    low_ram_mode: Optional[bool] = False
 
 class RenderBatchRequest(BaseModel):
     video_url: str

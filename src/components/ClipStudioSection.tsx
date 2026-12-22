@@ -503,6 +503,13 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
   const [previewTitleAnimKey, setPreviewTitleAnimKey] = useState<number>(0);
   const [customClipRanges, setCustomClipRanges] = useState<Record<string, { start: number; end: number }>>({});
   const [frameConfig, setFrameConfig] = useState<FrameTemplateConfig>(DEFAULT_FRAME_TEMPLATE_CONFIG);
+  const [lowRamMode, setLowRamMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('cheat_clip_low_ram_mode') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [subtitlePositionMode, setSubtitlePositionMode] = useState<SubtitlePositionMode>(() => getSavedStudioPreferences().subtitlePositionMode ?? DEFAULT_STUDIO_PREFS.subtitlePositionMode);
   const [subtitleCenterYPercent, setSubtitleCenterYPercent] = useState<number>(() => getSavedStudioPreferences().subtitleCenterYPercent ?? DEFAULT_STUDIO_PREFS.subtitleCenterYPercent);
   const [isCustomTitleY, setIsCustomTitleY] = useState<boolean>(() => getSavedStudioPreferences().isCustomTitleY ?? DEFAULT_STUDIO_PREFS.isCustomTitleY);
@@ -2080,6 +2087,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
       titlePaddingScale,
       titleMaxWidthPct,
       disableSeo: false,
+      lowRamMode,
       // Creator / Quote Frame Template Overlay
       frameConfig: frameConfig.templateId !== 'none' ? frameConfig : undefined,
     });
@@ -4737,6 +4745,53 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                   ? (hardwareInfo?.recommended ? hardwareInfo.recommended.toUpperCase() : t.studio.hwDetectedPill)
                   : hardwareAccel.toUpperCase()}
               </span>
+            </div>
+
+            {/* Mode PC Hemat (8 GB RAM / Tanpa GPU) */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.75rem',
+                padding: '0.55rem 0.7rem',
+                marginBottom: '0.65rem',
+                borderRadius: 8,
+                border: lowRamMode ? '1px solid #00ff66' : '1px solid rgba(148, 163, 184, 0.25)',
+                background: lowRamMode ? 'rgba(0, 255, 102, 0.08)' : 'rgba(15, 23, 42, 0.55)',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <span style={{ fontSize: '0.76rem', fontWeight: 800, color: lowRamMode ? '#00ff66' : '#e2e8f0' }}>
+                  Mode Hemat (PC RAM 8 GB / Tanpa GPU)
+                </span>
+                <span style={{ fontSize: '0.68rem', color: '#94a3b8' }}>
+                  720p · 24fps · 3.8 Mbps · CPU ultrafast · hemat ~50% RAM
+                </span>
+              </div>
+              <button
+                type="button"
+                className="tas-pill"
+                style={{
+                  borderColor: lowRamMode ? '#00ff66' : undefined,
+                  color: lowRamMode ? '#00ff66' : undefined,
+                  background: lowRamMode ? 'rgba(0, 255, 102, 0.14)' : undefined,
+                  flexShrink: 0,
+                }}
+                onClick={() => {
+                  const next = !lowRamMode;
+                  setLowRamMode(next);
+                  try {
+                    localStorage.setItem('cheat_clip_low_ram_mode', next ? '1' : '0');
+                  } catch {}
+                  if (next) {
+                    if (backgroundStyle === 'blurred') setBackgroundStyle('black');
+                    setSubtitleSource('captions');
+                  }
+                }}
+              >
+                {lowRamMode ? '● AKTIF' : 'Nonaktif'}
+              </button>
             </div>
             <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', margin: '0 0 0.65rem 0', lineHeight: 1.4, fontWeight: 400 }}>
               {t.studio.hwSubtitle}

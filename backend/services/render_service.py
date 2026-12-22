@@ -532,6 +532,7 @@ async def render_single_batch_clip(
             on_process_spawned=lambda p: register_batch_process(batch_id, p),
             source_offset=trim_start,
             source_duration=duration_sec if (trim_start or trim_end) else None,
+            low_ram_mode=bool(getattr(settings, "low_ram_mode", False)),
         )
         unregister_batch_process(batch_id)
 

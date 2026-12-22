@@ -3890,6 +3890,7 @@ def render_clip_to_mp4(
     on_process_spawned: Optional[Callable[[subprocess.Popen], None]] = None,
     source_offset: float = 0.0,
     source_duration: Optional[float] = None,
+    low_ram_mode: bool = False,
 ) -> str:
     """
     Renders the final 1080x1920 short-form video with layout, aspect ratio, titles, subtitles,
@@ -4121,7 +4122,10 @@ def render_clip_to_mp4(
 
     # Video encoder (resolved from user choice: auto, nvenc, amf, qsv, cpu)
     chosen_encoder_name, chosen_encoder_args = usable_encoder(*resolve_encoder(hardware_accel))
-    v_codec_args = chosen_encoder_args
+    if low_ram_mode and chosen_encoder_name == "libx264":
+        v_codec_args = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-threads", "2"]
+    else:
+        v_codec_args = chosen_encoder_args
 
     # Optional trim of the source (audio pause snapping): seek before decoding.
     source_input_args: List[str] = []
@@ -4189,7 +4193,7 @@ def render_clip_to_mp4(
                 "-filter_complex", final_filter_complex,
                 "-map", out_video_map,
                 "-map", out_audio_map,
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-threads", "2",
+                "-c:v", "libx264", "-preset", "ultrafast" if low_ram_mode else "veryfast", "-crf", "24" if low_ram_mode else "22", "-threads", "2",
                 "-c:a", "aac", "-b:a", "192k",
                 "-pix_fmt", "yuv420p",
                 "-movflags", "+faststart",

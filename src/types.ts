@@ -201,6 +201,8 @@ export interface RenderSettings {
   titlePaddingScale?: number;
   titleMaxWidthPct?: number;
   disableSeo?: boolean;
+  // Low-RAM / No-GPU Optimization Mode (720p, 24fps, 3.8 Mbps, ultrafast CPU)
+  lowRamMode?: boolean;
   // Creator / Quote Frame Template Overlay
   frameConfig?: {
     templateId: 'none' | 'emerald_gold' | 'royal_navy' | 'obsidian_cyan' | 'warm_cream' | 'crimson_luxe';

@@ -67,6 +67,7 @@ export interface WebCodecsRenderOptions {
   hookSfxVolume?: number;
   // General
   fileName?: string;
+  lowRamMode?: boolean;
   onProgress?: (percent: number, stage: string, meta?: { frameIndex?: number; totalFrames?: number; fps?: number; etaSec?: number }) => void;
 }
 
@@ -922,6 +923,7 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     titlePaddingScale = 1.0,
     titleMaxWidthPct = 88,
     frameConfig,
+    lowRamMode = false,
     subtitlesEnabled = true,
     captionChunks,
     captionStyle = 'viral_pop',
@@ -965,8 +967,8 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
   // Only '16:9_landscape' is true 1920x1080 landscape. All other modes (9:16, 16:9 letterbox, 1:1, 4:3)
   // render onto a 1080x1920 vertical canvas, perfectly matching the server NVENC engine.
   const isLandscape = (aspectRatio === '16:9_landscape');
-  const targetWidth = isLandscape ? 1920 : 1080;
-  const targetHeight = isLandscape ? 1080 : 1920;
+  const targetWidth = isLandscape ? (lowRamMode ? 1280 : 1920) : (lowRamMode ? 720 : 1080);
+  const targetHeight = isLandscape ? (lowRamMode ? 720 : 1080) : (lowRamMode ? 1280 : 1920);
 
   // Pre-buffer remote HTTP video URL to memory Blob URL to eliminate range-request network stalls and seek latency
   let effectiveVideoUrl = videoSourceUrl;
@@ -1224,19 +1226,19 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     }
   });
 
-  const fps = 30;
-  const bitrate = 8_500_000; // 8.5 Mbps crisp 1080p high quality
+  const fps = lowRamMode ? 24 : 30;
+  const bitrate = lowRamMode ? 3_800_000 : 8_500_000; // 3.8 Mbps (720p Low-RAM) vs 8.5 Mbps (1080p)
 
   // Check hardware acceleration support
   const encoderConfig = {
-    codec: 'avc1.64002a', // H.264 High Profile Level 4.2
+    codec: lowRamMode ? 'avc1.42001f' : 'avc1.64002a', // Baseline L3.1 for 720p Low-RAM, High L4.2 for 1080p
     width: targetWidth,
     height: targetHeight,
     bitrate,
     bitrateMode: 'variable' as const,
-    latencyMode: 'quality' as const,
+    latencyMode: lowRamMode ? 'realtime' as const : 'quality' as const,
     framerate: fps,
-    hardwareAcceleration: 'prefer-hardware' as const,
+    hardwareAcceleration: lowRamMode ? 'prefer-software' as const : 'prefer-hardware' as const,
   };
 
   try {
