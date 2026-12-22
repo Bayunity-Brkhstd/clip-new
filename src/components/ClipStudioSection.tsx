@@ -2073,7 +2073,15 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
       titleAnimation: titleAnimationMode ? titleAnimation : 'none',
       titleAccentColor,
       titleBoxStyle,
+      titleBoxScale,
+      titleAnimDurationSec,
+      titleLetterSpacing,
+      titleLineHeight,
+      titlePaddingScale,
+      titleMaxWidthPct,
       disableSeo: false,
+      // Creator / Quote Frame Template Overlay
+      frameConfig: frameConfig.templateId !== 'none' ? frameConfig : undefined,
     });
   };
 

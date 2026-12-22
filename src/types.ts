@@ -190,11 +190,27 @@ export interface RenderSettings {
   compilationTitle?: string;
   // User-edited custom subtitle cues
   customCues?: SubtitleCue[];
-  // CapCut-style Title Animation Mode (disables subtitles & SEO when active)
+  // CapCut-style Title Animation Mode
   titleAnimation?: TitleAnimationOption;
   titleAccentColor?: string;
   titleBoxStyle?: TitleBoxStyleOption;
+  titleBoxScale?: number;
+  titleAnimDurationSec?: number;
+  titleLetterSpacing?: number;
+  titleLineHeight?: number;
+  titlePaddingScale?: number;
+  titleMaxWidthPct?: number;
   disableSeo?: boolean;
+  // Creator / Quote Frame Template Overlay
+  frameConfig?: {
+    templateId: 'none' | 'emerald_gold' | 'royal_navy' | 'obsidian_cyan' | 'warm_cream' | 'crimson_luxe';
+    scriptLabel: string;
+    speakerText: string;
+    bottomCenterImageUrl: string;
+    bottomCenterImageSize: number;
+    watermarkLabel: string;
+    showWatermarkPill: boolean;
+  };
 }
 
 export type RenderStepKey = 'fetch_source' | 'slice_clip' | 'prep_assets' | 'rendering_gpu' | 'finalizing';

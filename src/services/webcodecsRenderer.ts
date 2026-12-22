@@ -1,7 +1,8 @@
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
 import { CAPTION_STYLE_CONFIG, applyLetterCase, getFontWeightForFamily, getFontFamilyWithFallback, wrapTitleSmart } from './captionUtils';
 import type { CaptionChunk } from './captionUtils';
-import type { CaptionStyle, SubtitlePositionMode } from '../types';
+import type { CaptionStyle, SubtitlePositionMode, TitleAnimationOption, TitleBoxStyleOption } from '../types';
+import { FRAME_TEMPLATE_THEMES, type FrameTemplateConfig } from '../components/FrameTemplateOverlay';
 import { detectFaceClientSide } from '../utils/clientFaceDetector';
 import { mixClientAudioTracks, resolveMediaAssetUrl } from './clientAudioMixer';
 
@@ -15,9 +16,21 @@ export interface WebCodecsRenderOptions {
   // Title
   titleText?: string;
   titleYPercent?: number;
+  titleXPercent?: number;
   titleFont?: string;
   titleDuration?: 'entire' | '3s' | '5s' | '10s';
   titleFontSizePx?: number;
+  titleAnimation?: TitleAnimationOption;
+  titleAccentColor?: string;
+  titleBoxStyle?: TitleBoxStyleOption;
+  titleBoxScale?: number;
+  titleAnimDurationSec?: number;
+  titleLetterSpacing?: number;
+  titleLineHeight?: number;
+  titlePaddingScale?: number;
+  titleMaxWidthPct?: number;
+  // Frame Template Overlay
+  frameConfig?: FrameTemplateConfig;
   // Subtitles
   subtitlesEnabled?: boolean;
   captionChunks?: CaptionChunk[];
@@ -163,6 +176,179 @@ export function cleanGpuName(raw: string): string {
 /**
  * Draws the title overlay onto the canvas frame.
  */
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}
+
+/**
+ * Draws the Creator / Quote Frame Template Overlay onto the canvas frame
+ * with exact parity to FrameTemplateOverlay.tsx.
+ */
+function drawFrameTemplateOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  frameConfig: FrameTemplateConfig | undefined,
+  loadedLogoImg: HTMLImageElement | null,
+  canvasWidth: number,
+  canvasHeight: number
+) {
+  if (!frameConfig || !frameConfig.templateId || frameConfig.templateId === 'none') return;
+
+  const theme =
+    FRAME_TEMPLATE_THEMES.find(t => t.id === frameConfig.templateId) ||
+    FRAME_TEMPLATE_THEMES[1];
+
+  const sx = canvasWidth / 1080;
+  const sy = canvasHeight / 1920;
+  const u = canvasWidth / 270; // matches FrameTemplateOverlay base scale
+
+  ctx.save();
+  // Curved top & lowered slim bottom ribbons (exact paths from FrameTemplateOverlay.tsx)
+  ctx.save();
+  ctx.scale(sx, sy);
+
+  const drawPath = (d: string, fill: string, alpha: number = 1) => {
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = fill;
+    ctx.fill(new Path2D(d));
+  };
+
+  // Top ribbons
+  drawPath('M 0,0 L 1080,0 L 1080,105 Q 680,12 0,50 Z', theme.accent, 0.92);
+  drawPath('M 0,0 L 1080,0 L 1080,82 Q 640,-10 0,24 Z', theme.accentDark, 0.55);
+  drawPath('M 460,0 L 1080,0 L 1080,175 Q 860,85 460,0 Z', theme.primary, 1);
+
+  // Lowered & slimmer bottom ribbons
+  drawPath('M 0,1688 Q 520,1800 1080,1706 L 1080,1920 L 0,1920 Z', theme.accentDark, 0.95);
+  drawPath('M 0,1712 Q 520,1828 1080,1732 L 1080,1920 L 0,1920 Z', theme.accent, 1);
+  drawPath('M 0,1752 Q 540,1858 1080,1770 L 1080,1920 L 0,1920 Z', theme.primary, 1);
+  drawPath('M 0,1805 Q 540,1892 1080,1818 L 1080,1920 L 0,1920 Z', theme.primaryDark, 0.6);
+
+  ctx.restore();
+
+  // Optional middle watermark pill ("PROPERTY OF | ...")
+  if (frameConfig.showWatermarkPill && frameConfig.watermarkLabel.trim()) {
+    const wmFontPx = Math.round(8.5 * u);
+    ctx.save();
+    ctx.font = `800 ${wmFontPx}px Outfit, Inter, sans-serif`;
+    const leftTxt = 'PROPERTY OF';
+    const rightTxt = frameConfig.watermarkLabel.trim().toUpperCase();
+    const padX = 6 * u;
+    const h = wmFontPx + 6 * u;
+    const lw = ctx.measureText(leftTxt).width + padX * 2;
+    const rw = ctx.measureText(rightTxt).width + padX * 2;
+    const totalW = lw + rw;
+    const startX = (canvasWidth - totalW) / 2;
+    const startY = canvasHeight * 0.49 - h / 2;
+
+    drawRoundedRectPath(ctx, startX, startY, totalW, h, 5 * u);
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.fillRect(startX, startY, lw, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.fillRect(startX + lw, startY, rw, h);
+    ctx.restore();
+
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#111827';
+    ctx.fillText(leftTxt, startX + lw / 2, startY + h / 2 + 1);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(rightTxt, startX + lw + rw / 2, startY + h / 2 + 1);
+    ctx.restore();
+  }
+
+  // Bottom-left Speaker Name Pill (rendered first so script label sits slightly overlapping on top)
+  const speakerBottomPx = canvasHeight * 0.069;
+  if (frameConfig.speakerText.trim()) {
+    const pillFontPx = Math.round(8.5 * u);
+    const pillText = frameConfig.speakerText.trim().toUpperCase();
+    ctx.save();
+    ctx.font = `700 ${pillFontPx}px Outfit, Poppins, sans-serif`;
+    const maxPillW = canvasWidth * 0.72;
+    const padX = 9 * u;
+    const padY = 3 * u;
+    const textW = Math.min(ctx.measureText(pillText).width, maxPillW - padX * 2);
+    const pillW = textW + padX * 2;
+    const pillH = pillFontPx + padY * 2;
+    const pillX = canvasWidth * 0.045;
+    const pillY = canvasHeight - speakerBottomPx - pillH;
+
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 10 * u * 0.5;
+    ctx.shadowOffsetY = 3 * u * 0.4;
+    drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, pillH / 2);
+    ctx.fillStyle = theme.primary;
+    ctx.fill();
+
+    ctx.shadowColor = 'transparent';
+    ctx.lineWidth = Math.max(2, 1.4 * u);
+    ctx.strokeStyle = theme.accent;
+    ctx.stroke();
+
+    ctx.fillStyle = theme.text;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pillText, pillX + padX, pillY + pillH / 2 + 1, maxPillW - padX * 2);
+    ctx.restore();
+  }
+
+  // Bottom-left Brush Script Accent Label (e.g. "Dawuh" / "Lorem")
+  if (frameConfig.scriptLabel.trim()) {
+    const scriptFontPx = Math.round(22 * u);
+    ctx.save();
+    const x = canvasWidth * 0.05;
+    const y = canvasHeight - canvasHeight * 0.106;
+    ctx.translate(x, y);
+    ctx.rotate((-4 * Math.PI) / 180);
+    ctx.font = `400 ${scriptFontPx}px Yellowtail, Pacifico, cursive`;
+    ctx.fillStyle = theme.scriptColor;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 8 * u * 0.5;
+    ctx.shadowOffsetY = 2 * u * 0.4;
+    ctx.fillText(frameConfig.scriptLabel.trim(), 0, 0);
+    ctx.restore();
+  }
+
+  // Bottom-center uploaded logo image
+  if (loadedLogoImg) {
+    const logoH = Math.max(12, Math.round((frameConfig.bottomCenterImageSize || 28) * u));
+    const aspect = loadedLogoImg.width / Math.max(1, loadedLogoImg.height);
+    let logoW = logoH * aspect;
+    const maxW = canvasWidth * 0.65;
+    let finalH = logoH;
+    if (logoW > maxW) {
+      logoW = maxW;
+      finalH = logoW / aspect;
+    }
+    const lx = (canvasWidth - logoW) / 2;
+    const ly = canvasHeight - canvasHeight * 0.013 - finalH;
+    ctx.drawImage(loadedLogoImg, lx, ly, logoW, finalH);
+  }
+
+  ctx.restore();
+}
+
 function drawTitleOnCanvas(
   ctx: CanvasRenderingContext2D,
   titleText: string | undefined,
@@ -172,25 +358,56 @@ function drawTitleOnCanvas(
   titleFont: string = 'Outfit',
   baseFontSizePx: number = 75,
   titleDuration: string = 'entire',
-  elapsedSec: number = 0
+  elapsedSec: number = 0,
+  opts?: {
+    xPercent?: number;
+    animation?: TitleAnimationOption;
+    accentColor?: string;
+    boxStyle?: TitleBoxStyleOption;
+    boxScale?: number;
+    animDurationSec?: number;
+    letterSpacingEm?: number;
+    lineHeightMult?: number;
+    paddingScale?: number;
+    maxWidthPct?: number;
+  }
 ) {
   if (!titleText || !titleText.trim()) return;
+  if (titleDuration === '3s' && elapsedSec > 3.0) return;
   if (titleDuration === '5s' && elapsedSec > 5.0) return;
   if (titleDuration === '10s' && elapsedSec > 10.0) return;
 
-  const scaleFactor = canvasWidth / 1080;
-  let fontSize = Math.max(24, Math.round(baseFontSizePx * scaleFactor));
+  const anim = opts?.animation || 'none';
+  const boxStyle = opts?.boxStyle || 'none';
+  const accent = opts?.accentColor || '#00F0FF';
+  const boxScale = opts?.boxScale ?? 1.0;
+  const xPercent = opts?.xPercent ?? 50.0;
+  const animDur = Math.max(0.2, opts?.animDurationSec ?? 0.55);
+  const letterSpacingEm = opts?.letterSpacingEm ?? 0.02;
+  const lineHeightMult = opts?.lineHeightMult ?? 1.12;
+  const paddingScale = opts?.paddingScale ?? 1.0;
+  const maxWidthPct = opts?.maxWidthPct ?? 88;
 
-  // Format title into strictly max 2 balanced lines, avoiding orphan words
+  const scaleFactor = canvasWidth / 1080;
+  let fontSize = Math.max(20, Math.round(baseFontSizePx * scaleFactor));
+
   const { formatted } = wrapTitleSmart(titleText);
   const lines = formatted.split('\n').map(l => l.trim()).filter(Boolean);
   if (!lines.length) return;
 
-  // Exact parity with video_engine.py: auto-scale down font if any line exceeds safe width
-  const maxAllowedW = canvasWidth - Math.round(70 * scaleFactor);
-  let fontStr = `${getFontWeightForFamily(titleFont)} ${fontSize}px ${getFontFamilyWithFallback(titleFont)}`;
+  const effectiveFontFamily = boxStyle === 'quote_card'
+    ? "'Archivo Black', Montserrat, sans-serif"
+    : getFontFamilyWithFallback(titleFont);
+  const fontWeight = boxStyle === 'quote_card' ? '400' : getFontWeightForFamily(titleFont);
+
+  const hasBox = boxStyle !== 'none';
+  const maxAllowedW = canvasWidth * (maxWidthPct / 100) * (hasBox ? 0.88 : 0.96);
+
   ctx.save();
-  ctx.font = fontStr;
+  ctx.font = `${fontWeight} ${fontSize}px ${effectiveFontFamily}`;
+  if ('letterSpacing' in ctx) {
+    (ctx as any).letterSpacing = `${letterSpacingEm}em`;
+  }
 
   let maxLineW = 0;
   for (const line of lines) {
@@ -198,37 +415,175 @@ function drawTitleOnCanvas(
     if (w > maxLineW) maxLineW = w;
   }
   if (maxLineW > maxAllowedW && maxLineW > 0) {
-    const fitFactor = maxAllowedW / maxLineW;
-    fontSize = Math.max(20, Math.round(fontSize * fitFactor));
-    fontStr = `${getFontWeightForFamily(titleFont)} ${fontSize}px ${getFontFamilyWithFallback(titleFont)}`;
-    ctx.font = fontStr;
+    fontSize = Math.max(18, Math.round(fontSize * (maxAllowedW / maxLineW)));
+    ctx.font = `${fontWeight} ${fontSize}px ${effectiveFontFamily}`;
+    maxLineW = 0;
+    for (const line of lines) {
+      const w = ctx.measureText(line).width;
+      if (w > maxLineW) maxLineW = w;
+    }
   }
 
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
+  const lineH = fontSize * lineHeightMult;
+  const textBlockH = lines.length * lineH;
 
-  const titleY = Math.round(canvasHeight * (yPercent / 100.0));
-  const centerX = canvasWidth / 2;
-  const lineHeight = fontSize * 1.15;
+  // Box padding scaled proportionally to fontSize & user's paddingScale
+  const isHighlight = boxStyle === 'highlight_box';
+  const isPill = boxStyle === 'pill';
+  const isNeonBar = boxStyle === 'neon_bar';
+  const isQuoteCard = boxStyle === 'quote_card';
+
+  const padX = isQuoteCard
+    ? fontSize * 0.75 * paddingScale
+    : hasBox
+      ? fontSize * 0.48 * paddingScale
+      : 4 * scaleFactor;
+  const padTop = isQuoteCard
+    ? fontSize * 0.45 * paddingScale
+    : hasBox
+      ? fontSize * 0.24 * paddingScale
+      : 0;
+  const padBot = isQuoteCard
+    ? fontSize * 0.58 * paddingScale
+    : hasBox
+      ? fontSize * 0.24 * paddingScale
+      : 0;
+
+  const boxW = maxLineW + padX * 2;
+  const boxH = textBlockH + padTop + padBot;
+
+  // Animation progress (0 -> 1 over animDur)
+  const p = Math.max(0, Math.min(1, elapsedSec / animDur));
+  let animAlpha = 1;
+  let animScale = 1;
+  let animOffsetY = 0;
+  let wipeFraction = 1;
+
+  if (anim === 'pop_bounce') {
+    animAlpha = Math.min(1, p * 2.5);
+    if (p < 0.48) {
+      animScale = 0.25 + (1.16 - 0.25) * (p / 0.48);
+    } else if (p < 0.76) {
+      animScale = 1.16 + (0.95 - 1.16) * ((p - 0.48) / 0.28);
+    } else {
+      animScale = 0.95 + (1.0 - 0.95) * ((p - 0.76) / 0.24);
+    }
+  } else if (anim === 'slide_up') {
+    const ease = 1 - Math.pow(1 - p, 3);
+    animAlpha = ease;
+    animOffsetY = (1 - ease) * 90 * scaleFactor;
+  } else if (anim === 'zoom_impact') {
+    animAlpha = Math.min(1, p * 2.8);
+    if (p < 0.55) {
+      animScale = 2.1 + (0.94 - 2.1) * (p / 0.55);
+    } else {
+      animScale = 0.94 + (1.0 - 0.94) * ((p - 0.55) / 0.45);
+    }
+  } else if (anim === 'type_reveal') {
+    wipeFraction = p;
+    animAlpha = 0.4 + 0.6 * Math.min(1, p * 2);
+  } else if (anim === 'fade_clean') {
+    animAlpha = p;
+    animOffsetY = (1 - p) * 10 * scaleFactor;
+  }
+
+  // Anchor at (centerX, anchorTopY) matching preview's left:0 width:100% translateX(x-50%) transformOrigin:center top
+  const centerX = canvasWidth * (xPercent / 100);
+  const anchorTopY = canvasHeight * (yPercent / 100) + animOffsetY;
+
+  ctx.globalAlpha = animAlpha;
+  ctx.translate(centerX, anchorTopY);
+  ctx.scale(boxScale * animScale, boxScale * animScale);
+
+  const bx = -boxW / 2;
+  const by = 0;
+
+  if (anim === 'type_reveal' && wipeFraction < 1) {
+    ctx.beginPath();
+    ctx.rect(bx - 20, by - 40, (boxW + 40) * wipeFraction, boxH + 80);
+    ctx.clip();
+  }
+
+  // Draw Box Background & Borders
+  if (isHighlight) {
+    drawRoundedRectPath(ctx, bx, by, boxW, boxH, Math.max(4, fontSize * 0.22));
+    ctx.fillStyle = accent;
+    ctx.fill();
+  } else if (isPill) {
+    drawRoundedRectPath(ctx, bx, by, boxW, boxH, boxH / 2);
+    ctx.fillStyle = 'rgba(8, 10, 18, 0.88)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(2, fontSize * 0.05);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.stroke();
+  } else if (isNeonBar) {
+    ctx.save();
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = Math.max(10, fontSize * 0.55);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.fillRect(bx, by, boxW, boxH);
+    const barW = Math.max(4, fontSize * 0.16);
+    ctx.fillStyle = accent;
+    ctx.fillRect(bx, by, barW, boxH);
+    ctx.fillRect(bx + boxW - barW, by, barW, boxH);
+    ctx.restore();
+  } else if (isQuoteCard) {
+    const r = Math.max(8, fontSize * 0.55);
+    // Offset top accent outline
+    ctx.save();
+    drawRoundedRectPath(ctx, bx, by - Math.max(4, fontSize * 0.22), boxW, boxH, r);
+    ctx.fillStyle = accent;
+    ctx.fill();
+    ctx.restore();
+
+    drawRoundedRectPath(ctx, bx, by, boxW, boxH, r);
+    ctx.fillStyle = '#0b1420';
+    ctx.fill();
+    ctx.lineWidth = Math.max(3, fontSize * 0.1);
+    ctx.strokeStyle = accent;
+    ctx.stroke();
+
+    // Small bottom-left accent bar
+    const barH = Math.max(8, fontSize * 0.36);
+    drawRoundedRectPath(ctx, bx + boxW * 0.06, by + boxH - barH * 0.55, boxW * 0.28, barH, 4 * scaleFactor);
+    ctx.fillStyle = accent;
+    ctx.fill();
+  }
+
+  // Draw Text Lines
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const pulseGlow = anim === 'neon_pulse'
+    ? (0.5 + 0.5 * Math.sin(elapsedSec * Math.PI * 1.8))
+    : 0;
 
   lines.forEach((line, idx) => {
-    const lineY = titleY + (idx * lineHeight);
-
-    // Drop shadow
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
-    ctx.shadowBlur = 8 * scaleFactor;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 2 * scaleFactor;
-
-    // Stroke outline
-    ctx.strokeStyle = '#000000';
-    ctx.lineWidth = Math.max(3, 5.0 * scaleFactor);
-    ctx.lineJoin = 'round';
-    ctx.strokeText(line, centerX, lineY);
-
-    // Text fill
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(line, centerX, lineY);
+    const ly = by + padTop + lineH * idx + lineH / 2;
+    if (isHighlight) {
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = '#0b0f19';
+      ctx.fillText(line, 0, ly);
+    } else if (isQuoteCard) {
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(line, 0, ly);
+    } else if (anim === 'neon_pulse') {
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = (10 + pulseGlow * 22) * scaleFactor;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(line, 0, ly);
+    } else {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+      ctx.shadowBlur = 8 * scaleFactor;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 2 * scaleFactor;
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = Math.max(3, 5.0 * scaleFactor);
+      ctx.lineJoin = 'round';
+      ctx.strokeText(line, 0, ly);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(line, 0, ly);
+    }
   });
 
   ctx.restore();
@@ -553,9 +908,20 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     backgroundStyle = 'blur',
     titleText,
     titleYPercent = 15,
+    titleXPercent = 50,
     titleFont = 'Outfit',
     titleDuration = 'entire',
     titleFontSizePx = 75,
+    titleAnimation = 'none',
+    titleAccentColor = '#00F0FF',
+    titleBoxStyle = 'none',
+    titleBoxScale = 1.0,
+    titleAnimDurationSec = 0.55,
+    titleLetterSpacing = 0.02,
+    titleLineHeight = 1.12,
+    titlePaddingScale = 1.0,
+    titleMaxWidthPct = 88,
+    frameConfig,
     subtitlesEnabled = true,
     captionChunks,
     captionStyle = 'viral_pop',
@@ -691,6 +1057,36 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
       });
     } catch (wmErr) {
       console.warn('Could not load watermark image for WebCodecs render:', wmErr);
+    }
+  }
+
+  // Ensure Google Fonts used by Frame Template / Quote Card are loaded before drawing frames
+  try {
+    if (typeof document !== 'undefined' && document.fonts) {
+      await Promise.allSettled([
+        document.fonts.load('400 32px Yellowtail'),
+        document.fonts.load('400 32px "Archivo Black"'),
+        document.fonts.load('700 32px Outfit'),
+        document.fonts.ready,
+      ]);
+    }
+  } catch {
+    // ignore
+  }
+
+  // Preload Frame Template bottom-center logo image (if uploaded)
+  let loadedFrameLogoImg: HTMLImageElement | null = null;
+  if (frameConfig && frameConfig.templateId !== 'none' && frameConfig.bottomCenterImageUrl) {
+    try {
+      loadedFrameLogoImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = (e) => reject(e);
+        img.src = frameConfig.bottomCenterImageUrl;
+      });
+    } catch (flErr) {
+      console.warn('Could not load frame logo image for WebCodecs render:', flErr);
     }
   }
 
@@ -1174,7 +1570,16 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     const elapsedSec = currentSec - startTime;
     const captionTimestamp = (clipTimeOffset > 0 ? (clipTimeOffset + elapsedSec) : currentSec) - subtitleOffsetSeconds;
 
-    // Draw Title Overlay
+    // Draw Frame Template Overlay (Ribbons, Script Label, Speaker Pill, Logo)
+    drawFrameTemplateOnCanvas(
+      ctx,
+      frameConfig,
+      loadedFrameLogoImg,
+      targetWidth,
+      targetHeight
+    );
+
+    // Draw Title Overlay (with CapCut-style animation, box styles & live spacing/position)
     drawTitleOnCanvas(
       ctx,
       titleText,
@@ -1184,7 +1589,19 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
       titleFont,
       titleFontSizePx,
       titleDuration,
-      elapsedSec
+      elapsedSec,
+      {
+        xPercent: titleXPercent,
+        animation: titleAnimation,
+        accentColor: titleAccentColor,
+        boxStyle: titleBoxStyle,
+        boxScale: titleBoxScale,
+        animDurationSec: titleAnimDurationSec,
+        letterSpacingEm: titleLetterSpacing,
+        lineHeightMult: titleLineHeight,
+        paddingScale: titlePaddingScale,
+        maxWidthPct: titleMaxWidthPct,
+      }
     );
 
     // Draw Bouncing Subtitles Overlay (Strict check: only when subtitles are enabled and style is not none)
