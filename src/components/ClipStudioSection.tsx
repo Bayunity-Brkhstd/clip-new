@@ -61,6 +61,7 @@ interface CaptionWord {
   text: string;
   start: number;
   end: number;
+  lineBreakBefore?: boolean;
 }
 
 interface CaptionChunk {
@@ -751,16 +752,24 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
       for (const cue of userEditedCues) {
         const raw = (cue.text || '').replace(/\r\n/g, '\n').trim();
         if (!raw) continue;
-        const tokens = raw.split(/\s+/).filter(Boolean);
-        if (!tokens.length) continue;
+        const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+        const flatTokens: Array<{ text: string; lineBreakBefore: boolean }> = [];
+        lines.forEach((lineStr, lineIdx) => {
+          const lineWords = lineStr.split(/\s+/).filter(Boolean);
+          lineWords.forEach((tok, wIdx) => {
+            flatTokens.push({ text: tok, lineBreakBefore: lineIdx > 0 && wIdx === 0 });
+          });
+        });
+        if (!flatTokens.length) continue;
         const absStart = baseClipStart + Math.max(0, Number(cue.start) || 0);
         const absEnd = Math.max(absStart + 0.15, baseClipStart + Math.max(0, Number(cue.end) || (cue.start + 1)));
         const dur = absEnd - absStart;
-        const slice = dur / tokens.length;
-        const words: CaptionWord[] = tokens.map((tok, idx) => ({
-          text: tok,
+        const slice = dur / flatTokens.length;
+        const words: CaptionWord[] = flatTokens.map((item, idx) => ({
+          text: item.text,
+          lineBreakBefore: item.lineBreakBefore,
           start: absStart + idx * slice,
-          end: idx === tokens.length - 1 ? absEnd : absStart + (idx + 1) * slice,
+          end: idx === flatTokens.length - 1 ? absEnd : absStart + (idx + 1) * slice,
         }));
         customChunks.push({ words, start: absStart, end: absEnd });
       }
@@ -5623,7 +5632,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                           const color = isActive ? currentStyle.highlight : '#ffffff';
                           return (
                             <React.Fragment key={idx}>
-                              {idx > 0 && ' '}
+                              {idx > 0 && (w.lineBreakBefore ? <br /> : ' ')}
                               <span
                                 style={{
                                   color,
