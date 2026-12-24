@@ -282,6 +282,11 @@ def render_title_box_overlay_png(
     text_case: str = "uppercase",
     title_y_percent: Optional[float] = None,
     title_x_percent: Optional[float] = 50.0,
+    title_box_scale: float = 1.0,
+    title_letter_spacing: float = 0.02,
+    title_line_height: float = 1.12,
+    title_padding_scale: float = 1.0,
+    title_max_width_pct: float = 88.0,
     canvas_w: int = 1080,
     canvas_h: int = 1920,
     wrap_title_fn=None,
@@ -321,6 +326,7 @@ def render_title_box_overlay_png(
         return None
 
     is_landscape = canvas_w > canvas_h
+    eff_scale = max(0.5, min(2.0, float(title_box_scale or 1.0)))
     if font_size_px and int(font_size_px) > 0:
         fsize = int(font_size_px)
         if is_landscape:
@@ -330,6 +336,7 @@ def render_title_box_overlay_png(
         fsize = 50 if preset == "small" else (92 if preset == "big" else 70)
         if is_landscape:
             fsize = int(round(fsize * 0.65))
+    fsize = max(18, int(round(fsize * eff_scale)))
 
     clean_font = (font_name or "Outfit").replace(".ttf", "").replace(".otf", "").strip()
     if style == "quote_card":
@@ -340,7 +347,8 @@ def render_title_box_overlay_png(
     img = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    max_allowed_w = int(canvas_w * 0.86)
+    mw_pct = max(45.0, min(96.0, float(title_max_width_pct or 88.0))) / 100.0
+    max_allowed_w = int(canvas_w * mw_pct)
     font = _load_font(font_candidates, fsize)
 
     def measure_lines(f):
@@ -362,7 +370,9 @@ def render_title_box_overlay_png(
         widths, heights, bboxes = measure_lines(font)
         max_lw = max(widths) if widths else 100
 
-    line_h = int(round(fsize * 1.15))
+    lh_mult = max(0.85, min(1.8, float(title_line_height or 1.12)))
+    p_scale = max(0.25, min(2.0, float(title_padding_scale or 1.0)))
+    line_h = int(round(fsize * lh_mult))
     text_block_h = line_h * len(lines)
 
     is_highlight = style == "highlight_box"
@@ -370,9 +380,9 @@ def render_title_box_overlay_png(
     is_neon_bar = style == "neon_bar"
     is_quote_card = style == "quote_card"
 
-    pad_x = int(round(fsize * (0.72 if is_quote_card else 0.48)))
-    pad_top = int(round(fsize * (0.44 if is_quote_card else 0.24)))
-    pad_bot = int(round(fsize * (0.56 if is_quote_card else 0.24)))
+    pad_x = int(round(fsize * (0.72 if is_quote_card else 0.48) * p_scale))
+    pad_top = int(round(fsize * (0.44 if is_quote_card else 0.24) * p_scale))
+    pad_bot = int(round(fsize * (0.56 if is_quote_card else 0.24) * p_scale))
 
     box_w = max_lw + pad_x * 2
     box_h = text_block_h + pad_top + pad_bot

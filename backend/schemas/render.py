@@ -64,6 +64,11 @@ class RenderSettingsModel(BaseModel):
     title_animation: Optional[str] = "none"  # "none" | "pop_bounce" | "slide_up" | "zoom_impact" | "neon_pulse" | "type_reveal" | "fade_clean"
     title_accent_color: Optional[str] = "#00F0FF"
     title_box_style: Optional[str] = "none"  # "none" | "pill" | "highlight_box" | "neon_bar" | "quote_card"
+    title_box_scale: Optional[float] = 1.0
+    title_letter_spacing: Optional[float] = 0.02
+    title_line_height: Optional[float] = 1.12
+    title_padding_scale: Optional[float] = 1.0
+    title_max_width_pct: Optional[float] = 88.0
     title_anim_duration_sec: Optional[float] = 0.55
     disable_seo: Optional[bool] = False
     # Low-RAM / No-GPU Optimization Mode (720p, ultrafast CPU, reduced memory)
