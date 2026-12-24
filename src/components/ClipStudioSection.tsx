@@ -510,6 +510,9 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
       return false;
     }
   });
+  // Compact Menu Box Navigation for Left Settings Column
+  const [activeStudioMenu, setActiveStudioMenu] = useState<string>('canvas');
+  const [showAllStudioPanels, setShowAllStudioPanels] = useState<boolean>(false);
   const [subtitlePositionMode, setSubtitlePositionMode] = useState<SubtitlePositionMode>(() => getSavedStudioPreferences().subtitlePositionMode ?? DEFAULT_STUDIO_PREFS.subtitlePositionMode);
   const [subtitleCenterYPercent, setSubtitleCenterYPercent] = useState<number>(() => getSavedStudioPreferences().subtitleCenterYPercent ?? DEFAULT_STUDIO_PREFS.subtitleCenterYPercent);
   const [isCustomTitleY, setIsCustomTitleY] = useState<boolean>(() => getSavedStudioPreferences().isCustomTitleY ?? DEFAULT_STUDIO_PREFS.isCustomTitleY);
@@ -2227,7 +2230,56 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
       {/* Main Studio Grid: Controls (Left) + Real Image Live Preview (Right) */}
       <div className="studio-workspace-grid">
         {/* Left Column: Interactive Controls */}
-        <div className="studio-controls-pane">
+        <div
+          className={`studio-controls-pane studio-tabbed-pane ${showAllStudioPanels ? 'show-all-panels' : ''}`}
+          data-active-panel={activeStudioMenu}
+        >
+          {/* Compact Menu Box Selector (click a box to show its options) */}
+          <div className="studio-menu-box-wrap">
+            <div className="studio-menu-box-header">
+              <span className="studio-menu-box-title">Menu Pengaturan Studio</span>
+              <button
+                type="button"
+                className={`studio-menu-all-btn ${showAllStudioPanels ? 'active' : ''}`}
+                onClick={() => setShowAllStudioPanels(v => !v)}
+              >
+                {showAllStudioPanels ? 'Mode Ringkas' : 'Tampilkan Semua'}
+              </button>
+            </div>
+            <div className="studio-menu-box-grid">
+              {[
+                { id: 'canvas', label: 'Kanvas', badge: aspectRatio.replace('_landscape', ' L') },
+                { id: 'facecam', label: 'Tata Letak', badge: streamerPreset === 'dual_face' ? '2 Orang' : streamerPreset === 'split_top_cam' ? 'Split' : streamerPreset === 'pip_corner' ? 'PIP' : 'Standar' },
+                { id: 'title', label: 'Judul Hook', badge: titlePosition === 'none' ? 'OFF' : `${titleFontSizePx}px` },
+                { id: 'subtitles', label: 'Subtitle', badge: captionStyle === 'none' ? 'OFF' : 'ON' },
+                { id: 'anim', label: 'Animasi & Crop', badge: titleAnimationMode ? 'ON' : 'OFF' },
+                { id: 'frame', label: 'Frame & Logo', badge: frameConfig.templateId === 'none' ? 'OFF' : 'ON' },
+                { id: 'bgm', label: 'BGM', badge: bgmEnabled && bgmFilePath ? 'ON' : 'OFF' },
+                { id: 'sfx', label: 'Hook SFX', badge: hookSfxFilePath ? 'ON' : 'OFF' },
+                { id: 'audio', label: 'Audio', badge: `${originalAudioVolume}%` },
+                { id: 'watermark', label: 'Watermark', badge: watermarkEnabled ? 'ON' : 'OFF' },
+                { id: 'export', label: 'Export & HW', badge: `${selectedClips.length} Klip` },
+              ].map((item) => {
+                const isActive = !showAllStudioPanels && activeStudioMenu === item.id;
+                const isOn = item.badge === 'ON' || item.badge === '2 Orang' || item.badge === 'Split' || item.badge === 'PIP';
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`studio-menu-box-btn ${isActive ? 'active' : ''}`}
+                    onClick={() => {
+                      setShowAllStudioPanels(false);
+                      setActiveStudioMenu(item.id);
+                    }}
+                  >
+                    <span className="studio-menu-box-label">{item.label}</span>
+                    <span className={`studio-menu-box-badge ${isOn ? 'is-on' : ''}`}>{item.badge}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* 1. Canvas & Inner Aspect Ratio */}
           <div className="studio-card-group group-canvas">
             <div className="group-header">
