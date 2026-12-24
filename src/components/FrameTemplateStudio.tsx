@@ -188,6 +188,85 @@ export const FrameTemplateStudio: React.FC<FrameTemplateStudioProps> = ({
               </div>
             </div>
 
+            {/* Top-Right Looping Logo Controls (Position & Size) */}
+            <div className="fts-field full" style={{ background: 'rgba(6, 14, 18, 0.72)', border: '1px solid rgba(240, 180, 41, 0.25)', borderRadius: 8, padding: '0.6rem 0.7rem' }}>
+              <div className="fts-label-row" style={{ marginBottom: '0.45rem' }}>
+                <label className="fts-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', color: '#f0b429' }}>
+                  <input
+                    type="checkbox"
+                    checked={config.topLogoEnabled !== false}
+                    onChange={(e) => update('topLogoEnabled', e.target.checked)}
+                    style={{ accentColor: '#f0b429' }}
+                  />
+                  Logo Loop Kanan Atas (Barakah)
+                </label>
+                <button
+                  type="button"
+                  className="fts-clear-btn"
+                  onClick={() =>
+                    onChange({
+                      ...config,
+                      topLogoEnabled: true,
+                      topLogoSizePct: 26,
+                      topLogoXPercent: 2,
+                      topLogoYPercent: 0.5,
+                    })
+                  }
+                >
+                  Reset
+                </button>
+              </div>
+              {config.topLogoEnabled !== false && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.55rem' }}>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', fontSize: '0.67rem', color: '#cbd5e1' }}>
+                    <span style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span>Ukuran</span>
+                      <strong style={{ color: '#f0b429' }}>{config.topLogoSizePct ?? 26}%</strong>
+                    </span>
+                    <input
+                      type="range"
+                      min={10}
+                      max={60}
+                      step={1}
+                      value={config.topLogoSizePct ?? 26}
+                      onChange={(e) => update('topLogoSizePct', Number(e.target.value))}
+                      style={{ accentColor: '#f0b429', width: '100%' }}
+                    />
+                  </label>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', fontSize: '0.67rem', color: '#cbd5e1' }}>
+                    <span style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span>Kanan → Kiri</span>
+                      <strong style={{ color: '#f0b429' }}>{config.topLogoXPercent ?? 2}%</strong>
+                    </span>
+                    <input
+                      type="range"
+                      min={-5}
+                      max={70}
+                      step={0.5}
+                      value={config.topLogoXPercent ?? 2}
+                      onChange={(e) => update('topLogoXPercent', Number(e.target.value))}
+                      style={{ accentColor: '#f0b429', width: '100%' }}
+                    />
+                  </label>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', fontSize: '0.67rem', color: '#cbd5e1' }}>
+                    <span style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span>Atas → Bawah</span>
+                      <strong style={{ color: '#f0b429' }}>{config.topLogoYPercent ?? 0.5}%</strong>
+                    </span>
+                    <input
+                      type="range"
+                      min={-5}
+                      max={30}
+                      step={0.5}
+                      value={config.topLogoYPercent ?? 0.5}
+                      onChange={(e) => update('topLogoYPercent', Number(e.target.value))}
+                      style={{ accentColor: '#f0b429', width: '100%' }}
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+
             {/* Optional Watermark Pill Tengah */}
             <div className="fts-field full">
               <div className="fts-label-row">

@@ -3865,6 +3865,7 @@ def render_clip_to_mp4(
     title_anim_duration_sec: float = 0.55,
     # Creator / Quote Frame Template PNG overlay
     frame_overlay_path: Optional[str] = None,
+    frame_config: Optional[Dict[str, Any]] = None,
     # Watermark options
     watermark_enabled: bool = False,
     watermark_type: str = "image",
@@ -3985,14 +3986,19 @@ def render_clip_to_mp4(
         out_video_map = "[v_with_frame_overlay]"
 
         # Auto-overlay active looping Barakah white logo in the top-right corner when frame is active
+        _fc = frame_config if isinstance(frame_config, dict) else {}
+        _top_logo_enabled = _fc.get("topLogoEnabled", True) is not False
         loop_logo_path = Path(__file__).resolve().parent.parent / "public" / "logo-overlay-loop" / "barakah-logo-loop-white.webm"
-        if loop_logo_path.exists():
+        if _top_logo_enabled and loop_logo_path.exists():
             ll_idx = input_idx_counter
             input_idx_counter += 1
             extra_input_args.extend(["-c:v", "libvpx-vp9", "-stream_loop", "-1", "-i", str(loop_logo_path)])
-            ll_w = int(round(target_w_fc * 0.34))
-            ll_pad_r = int(round(target_w_fc * 0.015))
-            ll_pad_t = int(round(target_h_fc * 0.012))
+            _sz_pct = max(10.0, min(60.0, float(_fc.get("topLogoSizePct", 26.0) or 26.0))) / 100.0
+            _rx_pct = max(-5.0, min(70.0, float(_fc.get("topLogoXPercent", 2.0) if _fc.get("topLogoXPercent") is not None else 2.0))) / 100.0
+            _ty_pct = max(-5.0, min(30.0, float(_fc.get("topLogoYPercent", 0.5) if _fc.get("topLogoYPercent") is not None else 0.5))) / 100.0
+            ll_w = int(round(target_w_fc * _sz_pct))
+            ll_pad_r = int(round(target_w_fc * _rx_pct))
+            ll_pad_t = int(round(target_h_fc * _ty_pct))
             filter_chains.append(f"[{ll_idx}:v]format=rgba,scale={ll_w}:-1[loop_logo_proc]")
             filter_chains.append(
                 f"{out_video_map}[loop_logo_proc]overlay=x=W-w-{ll_pad_r}:y={ll_pad_t}:shortest=1[v_with_loop_logo]"

@@ -97,6 +97,11 @@ export interface FrameTemplateConfig {
   bottomCenterImageSize: number; // height multiplier in px at base scale
   watermarkLabel: string;
   showWatermarkPill: boolean;
+  // Top-Right Looping Barakah Logo Watermark
+  topLogoEnabled?: boolean;
+  topLogoSizePct?: number;   // width % of frame (10 - 60)
+  topLogoXPercent?: number;  // offset from right % (-5 - 70)
+  topLogoYPercent?: number;  // offset from top % (-5 - 30)
 }
 
 export const DEFAULT_FRAME_TEMPLATE_CONFIG: FrameTemplateConfig = {
@@ -107,6 +112,10 @@ export const DEFAULT_FRAME_TEMPLATE_CONFIG: FrameTemplateConfig = {
   bottomCenterImageSize: 28,
   watermarkLabel: 'LOREM IPSUM',
   showWatermarkPill: false,
+  topLogoEnabled: true,
+  topLogoSizePct: 26,
+  topLogoXPercent: 2,
+  topLogoYPercent: 0.5,
 };
 
 interface FrameTemplateOverlayProps {
@@ -186,23 +195,25 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
       </svg>
 
       {/* Active Looping Top-Right Logo Watermark (Barakah Logo Loop) */}
-      <video
-        src="/logo-overlay-loop/barakah-logo-loop-white.webm"
-        autoPlay
-        loop
-        muted
-        playsInline
-        style={{
-          position: 'absolute',
-          top: '1.2%',
-          right: '1.5%',
-          width: '34%',
-          height: 'auto',
-          objectFit: 'contain',
-          pointerEvents: 'none',
-          zIndex: 34,
-        }}
-      />
+      {(config.topLogoEnabled !== false) && (
+        <video
+          src="/logo-overlay-loop/barakah-logo-loop-white.webm"
+          autoPlay
+          loop
+          muted
+          playsInline
+          style={{
+            position: 'absolute',
+            top: `${config.topLogoYPercent ?? 0.5}%`,
+            right: `${config.topLogoXPercent ?? 2}%`,
+            width: `${config.topLogoSizePct ?? 26}%`,
+            height: 'auto',
+            objectFit: 'contain',
+            pointerEvents: 'none',
+            zIndex: 34,
+          }}
+        />
+      )}
 
       {/* Optional Middle Watermark Pill */}
       {config.showWatermarkPill && config.watermarkLabel.trim() && (

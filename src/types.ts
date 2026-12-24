@@ -212,6 +212,10 @@ export interface RenderSettings {
     bottomCenterImageSize: number;
     watermarkLabel: string;
     showWatermarkPill: boolean;
+    topLogoEnabled?: boolean;
+    topLogoSizePct?: number;
+    topLogoXPercent?: number;
+    topLogoYPercent?: number;
   };
 }
 
