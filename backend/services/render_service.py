@@ -558,6 +558,8 @@ async def render_single_batch_clip(
             clip_duration=duration_sec,
             title_overlay_path=title_overlay_path,
             title_duration=settings.title_duration if settings.title_duration else "entire",
+            title_animation=getattr(settings, "title_animation", "none"),
+            title_anim_duration_sec=float(getattr(settings, "title_anim_duration_sec", 0.55) or 0.55),
             frame_overlay_path=frame_overlay_path,
             watermark_enabled=bool(settings.watermark_enabled),
             watermark_type=settings.watermark_type or "image",

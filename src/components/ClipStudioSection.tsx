@@ -737,8 +737,35 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
   // Precompute and partition caption words/chunks for currentPreviewClip
   const captionChunks = useMemo<CaptionChunk[]>(() => {
     if (!currentPreviewClip) return [];
-    const clipStart = currentPreviewClip.start_time;
-    const clipEnd = currentPreviewClip.end_time;
+    const baseClipStart = currentPreviewClip.start_time;
+    const baseClipEnd = currentPreviewClip.end_time;
+    const cueKey = `${baseClipStart}_${baseClipEnd}`;
+    const userEditedCues = customClipCues[cueKey] ?? currentPreviewClip.custom_cues;
+
+    // 0. Highest priority: User-edited time-aligned cues from SubtitleCueEditor (updates live preview instantly!)
+    if (userEditedCues && userEditedCues.length > 0) {
+      const customChunks: CaptionChunk[] = [];
+      for (const cue of userEditedCues) {
+        const raw = (cue.text || '').replace(/\r\n/g, '\n').trim();
+        if (!raw) continue;
+        const tokens = raw.split(/\s+/).filter(Boolean);
+        if (!tokens.length) continue;
+        const absStart = baseClipStart + Math.max(0, Number(cue.start) || 0);
+        const absEnd = Math.max(absStart + 0.15, baseClipStart + Math.max(0, Number(cue.end) || (cue.start + 1)));
+        const dur = absEnd - absStart;
+        const slice = dur / tokens.length;
+        const words: CaptionWord[] = tokens.map((tok, idx) => ({
+          text: tok,
+          start: absStart + idx * slice,
+          end: idx === tokens.length - 1 ? absEnd : absStart + (idx + 1) * slice,
+        }));
+        customChunks.push({ words, start: absStart, end: absEnd });
+      }
+      return customChunks.sort((a, b) => a.start - b.start);
+    }
+
+    const clipStart = baseClipStart;
+    const clipEnd = baseClipEnd;
 
     const allWords: CaptionWord[] = [];
 
@@ -857,7 +884,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
     }
 
     return chunks;
-  }, [transcript, currentPreviewClip]);
+  }, [transcript, currentPreviewClip, customClipCues]);
 
   // Compute active chunk and word index for currentTime with user-adjustable sync offset
   const activeCaption = useMemo(() => {

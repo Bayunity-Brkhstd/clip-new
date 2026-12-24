@@ -3861,6 +3861,8 @@ def render_clip_to_mp4(
     # Title Overlay (for full-color emojis and styling)
     title_overlay_path: Optional[str] = None,
     title_duration: str = "entire",
+    title_animation: Optional[str] = "none",
+    title_anim_duration_sec: float = 0.55,
     # Creator / Quote Frame Template PNG overlay
     frame_overlay_path: Optional[str] = None,
     # Watermark options
@@ -3982,23 +3984,76 @@ def render_clip_to_mp4(
         filter_chains.append(f"{out_video_map}[frame_proc]overlay=0:0[v_with_frame_overlay]")
         out_video_map = "[v_with_frame_overlay]"
 
-    # 1. Apply Title Overlay (Full-Color Emojis & Titles)
+    # 1. Apply Title Overlay (Full-Color Emojis & Styled Title Boxes) with CapCut-style animation
     if title_overlay_path and os.path.exists(title_overlay_path):
         t_idx = input_idx_counter
         input_idx_counter += 1
-        extra_input_args.extend(["-i", str(title_overlay_path)])
 
-        if title_duration == "5s":
+        if title_duration == "3s":
+            t_end_sec = min(3.0, dur)
+            enable_expr = f":enable='between(t,0,{t_end_sec:.2f})'"
+        elif title_duration == "5s":
             t_end_sec = min(5.0, dur)
             enable_expr = f":enable='between(t,0,{t_end_sec:.2f})'"
         elif title_duration == "10s":
             t_end_sec = min(10.0, dur)
             enable_expr = f":enable='between(t,0,{t_end_sec:.2f})'"
         else:
+            t_end_sec = dur
             enable_expr = ""
 
-        overlay_title_cmd = f"{out_video_map}[{t_idx}:v]overlay=0:0{enable_expr}[v_with_title_overlay]"
-        filter_chains.append(overlay_title_cmd)
+        anim_mode = (title_animation or "none").strip().lower()
+        a_dur = max(0.2, min(2.5, float(title_anim_duration_sec or 0.55)))
+        t_fade_in = max(0.12, min(a_dur, 0.8))
+
+        if anim_mode != "none":
+            # Loop the PNG overlay so FFmpeg evaluates t=0..t_end_sec for smooth frame-by-frame animation
+            extra_input_args.extend(["-loop", "1", "-t", f"{t_end_sec:.2f}", "-i", str(title_overlay_path)])
+            t_filters = [f"[{t_idx}:v]format=rgba"]
+            if anim_mode == "fade_clean":
+                t_filters.append(f"fade=t=in:st=0:d={a_dur:.2f}:alpha=1")
+                if t_end_sec > a_dur + 0.6 and title_duration != "entire":
+                    t_filters.append(f"fade=t=out:st={max(0.0, t_end_sec - 0.35):.2f}:d=0.35:alpha=1")
+                ox, oy = "0", "0"
+            elif anim_mode == "slide_up":
+                t_filters.append(f"fade=t=in:st=0:d={t_fade_in * 0.75:.2f}:alpha=1")
+                ox = "0"
+                oy = f"'if(lt(t,{a_dur:.2f}),(1-pow(1-t/{a_dur:.2f},3))*110,0)'"
+            elif anim_mode == "pop_bounce":
+                t_filters.append(f"fade=t=in:st=0:d={min(0.22, a_dur * 0.4):.2f}:alpha=1")
+                ox = "0"
+                d1 = a_dur * 0.48
+                d2 = a_dur * 0.76
+                oy = (
+                    f"'if(lt(t,{d1:.2f}),68*(1-t/{d1:.2f})-22*(t/{d1:.2f}),"
+                    f"if(lt(t,{d2:.2f}),-22+30*((t-{d1:.2f})/{max(0.05, d2 - d1):.2f}),"
+                    f"if(lt(t,{a_dur:.2f}),8*(1-(t-{d2:.2f})/{max(0.05, a_dur - d2):.2f}),0)))'"
+                )
+            elif anim_mode == "zoom_impact":
+                t_filters.append(f"fade=t=in:st=0:d={min(0.18, a_dur * 0.35):.2f}:alpha=1")
+                ox = "0"
+                oy = f"'if(lt(t,{a_dur:.2f}),-65*pow(1-t/{a_dur:.2f},2),0)'"
+            elif anim_mode == "type_reveal":
+                t_filters.append(f"fade=t=in:st=0:d={min(0.28, a_dur * 0.5):.2f}:alpha=1")
+                ox = f"'if(lt(t,{a_dur:.2f}),-(1-pow(1-t/{a_dur:.2f},3))*280,0)'"
+                oy = "0"
+            elif anim_mode == "neon_pulse":
+                t_filters.append(f"fade=t=in:st=0:d=0.30:alpha=1")
+                ox = "0"
+                oy = "'5*sin(2*PI*t*0.9)'"
+            else:
+                ox, oy = "0", "0"
+
+            filter_chains.append(",".join(t_filters) + "[title_proc]")
+            overlay_title_cmd = (
+                f"{out_video_map}[title_proc]overlay=x={ox}:y={oy}:eof_action=pass:shortest=0"
+                f"{enable_expr}[v_with_title_overlay]"
+            )
+            filter_chains.append(overlay_title_cmd)
+        else:
+            extra_input_args.extend(["-i", str(title_overlay_path)])
+            overlay_title_cmd = f"{out_video_map}[{t_idx}:v]overlay=0:0{enable_expr}[v_with_title_overlay]"
+            filter_chains.append(overlay_title_cmd)
         out_video_map = "[v_with_title_overlay]"
 
     # 2. Apply Watermark Overlay

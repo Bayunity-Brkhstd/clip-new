@@ -817,6 +817,7 @@ export function useBatchRender({
             title_animation: settings.titleAnimation || 'none',
             title_accent_color: settings.titleAccentColor || '#00F0FF',
             title_box_style: settings.titleBoxStyle || 'none',
+            title_anim_duration_sec: settings.titleAnimDurationSec ?? 0.55,
             disable_seo: Boolean(settings.disableSeo),
             low_ram_mode: Boolean(settings.lowRamMode),
             frame_config: settings.frameConfig || null,

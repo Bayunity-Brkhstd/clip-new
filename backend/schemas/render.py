@@ -64,6 +64,7 @@ class RenderSettingsModel(BaseModel):
     title_animation: Optional[str] = "none"  # "none" | "pop_bounce" | "slide_up" | "zoom_impact" | "neon_pulse" | "type_reveal" | "fade_clean"
     title_accent_color: Optional[str] = "#00F0FF"
     title_box_style: Optional[str] = "none"  # "none" | "pill" | "highlight_box" | "neon_bar" | "quote_card"
+    title_anim_duration_sec: Optional[float] = 0.55
     disable_seo: Optional[bool] = False
     # Low-RAM / No-GPU Optimization Mode (720p, ultrafast CPU, reduced memory)
     low_ram_mode: Optional[bool] = False
