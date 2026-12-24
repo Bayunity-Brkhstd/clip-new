@@ -146,14 +146,14 @@ def render_frame_overlay_png(
         layer = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
         draw = ImageDraw.Draw(layer)
 
-    # Top curved accent sweeps (exact match to FrameTemplateOverlay.tsx)
-    top_accent_1 = [pt(0, 0), pt(1080, 0), pt(1080, 105)] + _quad_curve_points(pt(1080, 105), pt(680, 12), pt(0, 50))
+    # Top curved accent sweeps (lowered slightly for top-right animated logo)
+    top_accent_1 = [pt(0, 0), pt(1080, 0), pt(1080, 165)] + _quad_curve_points(pt(1080, 165), pt(680, 45), pt(0, 92))
     draw_poly(top_accent_1, theme["accent"], 0.92)
 
-    top_accent_2 = [pt(0, 0), pt(1080, 0), pt(1080, 82)] + _quad_curve_points(pt(1080, 82), pt(640, -10), pt(0, 24))
+    top_accent_2 = [pt(0, 0), pt(1080, 0), pt(1080, 132)] + _quad_curve_points(pt(1080, 132), pt(640, 22), pt(0, 58))
     draw_poly(top_accent_2, theme["accentDark"], 0.55)
 
-    top_primary = [pt(460, 0), pt(1080, 0), pt(1080, 175)] + _quad_curve_points(pt(1080, 175), pt(860, 85), pt(460, 0))
+    top_primary = [pt(420, 0), pt(1080, 0), pt(1080, 255)] + _quad_curve_points(pt(1080, 255), pt(820, 125), pt(420, 0))
     draw_poly(top_primary, theme["primary"], 1.0)
 
     # Lowered & slimmer bottom curved ribbons

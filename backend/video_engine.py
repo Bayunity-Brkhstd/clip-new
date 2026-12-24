@@ -3984,6 +3984,21 @@ def render_clip_to_mp4(
         filter_chains.append(f"{out_video_map}[frame_proc]overlay=0:0[v_with_frame_overlay]")
         out_video_map = "[v_with_frame_overlay]"
 
+        # Auto-overlay active looping Barakah white logo in the top-right corner when frame is active
+        loop_logo_path = Path(__file__).resolve().parent.parent / "public" / "logo-overlay-loop" / "barakah-logo-loop-white.webm"
+        if loop_logo_path.exists():
+            ll_idx = input_idx_counter
+            input_idx_counter += 1
+            extra_input_args.extend(["-c:v", "libvpx-vp9", "-stream_loop", "-1", "-i", str(loop_logo_path)])
+            ll_w = int(round(target_w_fc * 0.34))
+            ll_pad_r = int(round(target_w_fc * 0.015))
+            ll_pad_t = int(round(target_h_fc * 0.012))
+            filter_chains.append(f"[{ll_idx}:v]format=rgba,scale={ll_w}:-1[loop_logo_proc]")
+            filter_chains.append(
+                f"{out_video_map}[loop_logo_proc]overlay=x=W-w-{ll_pad_r}:y={ll_pad_t}:shortest=1[v_with_loop_logo]"
+            )
+            out_video_map = "[v_with_loop_logo]"
+
     # 1. Apply Title Overlay (Full-Color Emojis & Styled Title Boxes) with CapCut-style animation
     if title_overlay_path and os.path.exists(title_overlay_path):
         t_idx = input_idx_counter

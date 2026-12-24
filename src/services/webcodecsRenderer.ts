@@ -231,10 +231,10 @@ function drawFrameTemplateOnCanvas(
     ctx.fill(new Path2D(d));
   };
 
-  // Top ribbons
-  drawPath('M 0,0 L 1080,0 L 1080,105 Q 680,12 0,50 Z', theme.accent, 0.92);
-  drawPath('M 0,0 L 1080,0 L 1080,82 Q 640,-10 0,24 Z', theme.accentDark, 0.55);
-  drawPath('M 460,0 L 1080,0 L 1080,175 Q 860,85 460,0 Z', theme.primary, 1);
+  // Top ribbons (lowered slightly for top-right animated logo)
+  drawPath('M 0,0 L 1080,0 L 1080,165 Q 680,45 0,92 Z', theme.accent, 0.92);
+  drawPath('M 0,0 L 1080,0 L 1080,132 Q 640,22 0,58 Z', theme.accentDark, 0.55);
+  drawPath('M 420,0 L 1080,0 L 1080,255 Q 820,125 420,0 Z', theme.primary, 1);
 
   // Lowered & slimmer bottom ribbons
   drawPath('M 0,1688 Q 520,1800 1080,1706 L 1080,1920 L 0,1920 Z', theme.accentDark, 0.95);

@@ -146,20 +146,20 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
         preserveAspectRatio="none"
         aria-hidden="true"
       >
-        {/* Top Accent Sweep (slim) */}
+        {/* Top Accent Sweep (lowered slightly for top-right animated logo) */}
         <path
-          d="M 0,0 L 1080,0 L 1080,105 Q 680,12 0,50 Z"
+          d="M 0,0 L 1080,0 L 1080,165 Q 680,45 0,92 Z"
           fill={theme.accent}
           opacity="0.92"
         />
         <path
-          d="M 0,0 L 1080,0 L 1080,82 Q 640,-10 0,24 Z"
+          d="M 0,0 L 1080,0 L 1080,132 Q 640,22 0,58 Z"
           fill={theme.accentDark}
           opacity="0.55"
         />
-        {/* Top-Right Deep Ribbon Corner (slim) */}
+        {/* Top-Right Deep Ribbon Corner */}
         <path
-          d="M 460,0 L 1080,0 L 1080,175 Q 860,85 460,0 Z"
+          d="M 420,0 L 1080,0 L 1080,255 Q 820,125 420,0 Z"
           fill={theme.primary}
         />
 
@@ -184,6 +184,25 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
           opacity="0.6"
         />
       </svg>
+
+      {/* Active Looping Top-Right Logo Watermark (Barakah Logo Loop) */}
+      <video
+        src="/logo-overlay-loop/barakah-logo-loop-white.webm"
+        autoPlay
+        loop
+        muted
+        playsInline
+        style={{
+          position: 'absolute',
+          top: '1.2%',
+          right: '1.5%',
+          width: '34%',
+          height: 'auto',
+          objectFit: 'contain',
+          pointerEvents: 'none',
+          zIndex: 34,
+        }}
+      />
 
       {/* Optional Middle Watermark Pill */}
       {config.showWatermarkPill && config.watermarkLabel.trim() && (
