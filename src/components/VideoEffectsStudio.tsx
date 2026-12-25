@@ -51,9 +51,6 @@ export const VideoEffectsStudio: React.FC<VideoEffectsStudioProps> = ({ config, 
         border: '1px solid rgba(0, 240, 255, 0.22)',
         borderRadius: 10,
         padding: '0.9rem',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.75rem',
       }}
     >
       {/* Header */}

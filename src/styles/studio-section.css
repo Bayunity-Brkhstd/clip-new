@@ -1944,3 +1944,10 @@
 .studio-tabbed-pane[data-active-panel="export"] > .group-hw {
   display: block;
 }
+
+.studio-tabbed-pane[data-active-panel="effects"] > .ves-card,
+.studio-tabbed-pane.show-all-panels > .ves-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
