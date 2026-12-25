@@ -6,7 +6,8 @@ export type FrameTemplateId =
   | 'royal_navy'
   | 'obsidian_cyan'
   | 'warm_cream'
-  | 'crimson_luxe';
+  | 'crimson_luxe'
+  | 'bottom_fade';
 
 export interface FrameTemplateTheme {
   id: FrameTemplateId;
@@ -87,6 +88,17 @@ export const FRAME_TEMPLATE_THEMES: FrameTemplateTheme[] = [
     quoteText: '#ffffff',
     scriptColor: '#ffe8a8',
   },
+  {
+    id: 'bottom_fade',
+    name: 'Gradasi Hitam',
+    primary: '#000000',
+    primaryDark: '#000000',
+    accent: '#475569',
+    accentDark: '#1e293b',
+    text: '#ffffff',
+    quoteText: '#ffffff',
+    scriptColor: '#ffffff',
+  },
 ];
 
 export interface FrameTemplateConfig {
@@ -148,51 +160,64 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
         ['--fto-script-color' as string]: theme.scriptColor,
       }}
     >
-      {/* Slim Top & Lowered Bottom Curved Ribbon Waves */}
-      <svg
-        className="fto-svg"
-        viewBox="0 0 1080 1920"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        {/* Top Accent Sweep (lowered slightly for top-right animated logo) */}
-        <path
-          d="M 0,0 L 1080,0 L 1080,165 Q 680,45 0,92 Z"
-          fill={theme.accent}
-          opacity="0.92"
+      {/* Bottom Black Gradient OR Slim Top & Lowered Bottom Curved Ribbon Waves */}
+      {config.templateId === 'bottom_fade' ? (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            background:
+              'linear-gradient(to top, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.88) 14%, rgba(0,0,0,0.55) 28%, rgba(0,0,0,0.18) 40%, rgba(0,0,0,0) 50%)',
+          }}
         />
-        <path
-          d="M 0,0 L 1080,0 L 1080,132 Q 640,22 0,58 Z"
-          fill={theme.accentDark}
-          opacity="0.55"
-        />
-        {/* Top-Right Deep Ribbon Corner */}
-        <path
-          d="M 420,0 L 1080,0 L 1080,255 Q 820,125 420,0 Z"
-          fill={theme.primary}
-        />
+      ) : (
+        <svg
+          className="fto-svg"
+          viewBox="0 0 1080 1920"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          {/* Top Accent Sweep (lowered slightly for top-right animated logo) */}
+          <path
+            d="M 0,0 L 1080,0 L 1080,165 Q 680,45 0,92 Z"
+            fill={theme.accent}
+            opacity="0.92"
+          />
+          <path
+            d="M 0,0 L 1080,0 L 1080,132 Q 640,22 0,58 Z"
+            fill={theme.accentDark}
+            opacity="0.55"
+          />
+          {/* Top-Right Deep Ribbon Corner */}
+          <path
+            d="M 420,0 L 1080,0 L 1080,255 Q 820,125 420,0 Z"
+            fill={theme.primary}
+          />
 
-        {/* Lowered & Slimmer Bottom Ribbon Sweep */}
-        <path
-          d="M 0,1688 Q 520,1800 1080,1706 L 1080,1920 L 0,1920 Z"
-          fill={theme.accentDark}
-          opacity="0.95"
-        />
-        <path
-          d="M 0,1712 Q 520,1828 1080,1732 L 1080,1920 L 0,1920 Z"
-          fill={theme.accent}
-        />
-        {/* Bottom Deep Primary Curve */}
-        <path
-          d="M 0,1752 Q 540,1858 1080,1770 L 1080,1920 L 0,1920 Z"
-          fill={theme.primary}
-        />
-        <path
-          d="M 0,1805 Q 540,1892 1080,1818 L 1080,1920 L 0,1920 Z"
-          fill={theme.primaryDark}
-          opacity="0.6"
-        />
-      </svg>
+          {/* Lowered & Slimmer Bottom Ribbon Sweep */}
+          <path
+            d="M 0,1688 Q 520,1800 1080,1706 L 1080,1920 L 0,1920 Z"
+            fill={theme.accentDark}
+            opacity="0.95"
+          />
+          <path
+            d="M 0,1712 Q 520,1828 1080,1732 L 1080,1920 L 0,1920 Z"
+            fill={theme.accent}
+          />
+          {/* Bottom Deep Primary Curve */}
+          <path
+            d="M 0,1752 Q 540,1858 1080,1770 L 1080,1920 L 0,1920 Z"
+            fill={theme.primary}
+          />
+          <path
+            d="M 0,1805 Q 540,1892 1080,1818 L 1080,1920 L 0,1920 Z"
+            fill={theme.primaryDark}
+            opacity="0.6"
+          />
+        </svg>
+      )}
 
       {/* Active Looping Top-Right Logo Watermark (Barakah Logo Loop) */}
       {(config.topLogoEnabled !== false) && (

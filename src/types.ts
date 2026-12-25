@@ -205,7 +205,7 @@ export interface RenderSettings {
   lowRamMode?: boolean;
   // Creator / Quote Frame Template Overlay
   frameConfig?: {
-    templateId: 'none' | 'emerald_gold' | 'royal_navy' | 'obsidian_cyan' | 'warm_cream' | 'crimson_luxe';
+    templateId: 'none' | 'emerald_gold' | 'royal_navy' | 'obsidian_cyan' | 'warm_cream' | 'crimson_luxe' | 'bottom_fade';
     scriptLabel: string;
     speakerText: string;
     bottomCenterImageUrl: string;

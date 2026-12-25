@@ -51,6 +51,14 @@ FRAME_THEMES: Dict[str, Dict[str, str]] = {
         "text": "#ffffff",
         "scriptColor": "#ffe8a8",
     },
+    "bottom_fade": {
+        "primary": "#000000",
+        "primaryDark": "#000000",
+        "accent": "#475569",
+        "accentDark": "#1e293b",
+        "text": "#ffffff",
+        "scriptColor": "#ffffff",
+    },
 }
 
 
@@ -146,28 +154,57 @@ def render_frame_overlay_png(
         layer = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
         draw = ImageDraw.Draw(layer)
 
-    # Top curved accent sweeps (lowered slightly for top-right animated logo)
-    top_accent_1 = [pt(0, 0), pt(1080, 0), pt(1080, 165)] + _quad_curve_points(pt(1080, 165), pt(680, 45), pt(0, 92))
-    draw_poly(top_accent_1, theme["accent"], 0.92)
+    if template_id == "bottom_fade":
+        # Smooth vertical black gradient fade rising from bottom (1.0) to 50% height (0.5)
+        stops = [
+            (0.00, 0.96),
+            (0.14, 0.88),
+            (0.28, 0.55),
+            (0.40, 0.18),
+            (0.50, 0.00),
+            (1.00, 0.00),
+        ]
 
-    top_accent_2 = [pt(0, 0), pt(1080, 0), pt(1080, 132)] + _quad_curve_points(pt(1080, 132), pt(640, 22), pt(0, 58))
-    draw_poly(top_accent_2, theme["accentDark"], 0.55)
+        def _alpha_at_bottom_frac(frac: float) -> int:
+            for idx in range(len(stops) - 1):
+                f0, a0 = stops[idx]
+                f1, a1 = stops[idx + 1]
+                if f0 <= frac <= f1:
+                    t = (frac - f0) / max(1e-9, f1 - f0)
+                    return int(round((a0 + (a1 - a0) * t) * 255))
+            return 0
 
-    top_primary = [pt(420, 0), pt(1080, 0), pt(1080, 255)] + _quad_curve_points(pt(1080, 255), pt(820, 125), pt(420, 0))
-    draw_poly(top_primary, theme["primary"], 1.0)
+        col = Image.new("RGBA", (1, canvas_h), (0, 0, 0, 0))
+        px = col.load()
+        for y in range(canvas_h):
+            from_bottom = (canvas_h - 1 - y) / max(1.0, float(canvas_h - 1))
+            a = _alpha_at_bottom_frac(from_bottom)
+            if a > 0:
+                px[0, y] = (0, 0, 0, a)
+        img = col.resize((canvas_w, canvas_h), Image.NEAREST)
+    else:
+        # Top curved accent sweeps (lowered slightly for top-right animated logo)
+        top_accent_1 = [pt(0, 0), pt(1080, 0), pt(1080, 165)] + _quad_curve_points(pt(1080, 165), pt(680, 45), pt(0, 92))
+        draw_poly(top_accent_1, theme["accent"], 0.92)
 
-    # Lowered & slimmer bottom curved ribbons
-    bot_accent_dark = _quad_curve_points(pt(0, 1688), pt(520, 1800), pt(1080, 1706)) + [pt(1080, 1920), pt(0, 1920)]
-    draw_poly(bot_accent_dark, theme["accentDark"], 0.95)
+        top_accent_2 = [pt(0, 0), pt(1080, 0), pt(1080, 132)] + _quad_curve_points(pt(1080, 132), pt(640, 22), pt(0, 58))
+        draw_poly(top_accent_2, theme["accentDark"], 0.55)
 
-    bot_accent = _quad_curve_points(pt(0, 1712), pt(520, 1828), pt(1080, 1732)) + [pt(1080, 1920), pt(0, 1920)]
-    draw_poly(bot_accent, theme["accent"], 1.0)
+        top_primary = [pt(420, 0), pt(1080, 0), pt(1080, 255)] + _quad_curve_points(pt(1080, 255), pt(820, 125), pt(420, 0))
+        draw_poly(top_primary, theme["primary"], 1.0)
 
-    bot_primary = _quad_curve_points(pt(0, 1752), pt(540, 1858), pt(1080, 1770)) + [pt(1080, 1920), pt(0, 1920)]
-    draw_poly(bot_primary, theme["primary"], 1.0)
+        # Lowered & slimmer bottom curved ribbons
+        bot_accent_dark = _quad_curve_points(pt(0, 1688), pt(520, 1800), pt(1080, 1706)) + [pt(1080, 1920), pt(0, 1920)]
+        draw_poly(bot_accent_dark, theme["accentDark"], 0.95)
 
-    bot_primary_dark = _quad_curve_points(pt(0, 1805), pt(540, 1892), pt(1080, 1818)) + [pt(1080, 1920), pt(0, 1920)]
-    draw_poly(bot_primary_dark, theme["primaryDark"], 0.6)
+        bot_accent = _quad_curve_points(pt(0, 1712), pt(520, 1828), pt(1080, 1732)) + [pt(1080, 1920), pt(0, 1920)]
+        draw_poly(bot_accent, theme["accent"], 1.0)
+
+        bot_primary = _quad_curve_points(pt(0, 1752), pt(540, 1858), pt(1080, 1770)) + [pt(1080, 1920), pt(0, 1920)]
+        draw_poly(bot_primary, theme["primary"], 1.0)
+
+        bot_primary_dark = _quad_curve_points(pt(0, 1805), pt(540, 1892), pt(1080, 1818)) + [pt(1080, 1920), pt(0, 1920)]
+        draw_poly(bot_primary_dark, theme["primaryDark"], 0.6)
 
     draw_main = ImageDraw.Draw(img)
 

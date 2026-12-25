@@ -221,28 +221,40 @@ function drawFrameTemplateOnCanvas(
   const u = canvasWidth / 270; // matches FrameTemplateOverlay base scale
 
   ctx.save();
-  // Curved top & lowered slim bottom ribbons (exact paths from FrameTemplateOverlay.tsx)
-  ctx.save();
-  ctx.scale(sx, sy);
+  if (frameConfig.templateId === 'bottom_fade') {
+    // Smooth vertical black gradient fade rising from the bottom to 50% height
+    const grad = ctx.createLinearGradient(0, canvasHeight, 0, canvasHeight * 0.5);
+    grad.addColorStop(0.0, 'rgba(0,0,0,0.96)');
+    grad.addColorStop(0.28, 'rgba(0,0,0,0.88)');
+    grad.addColorStop(0.56, 'rgba(0,0,0,0.55)');
+    grad.addColorStop(0.80, 'rgba(0,0,0,0.18)');
+    grad.addColorStop(1.0, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, canvasHeight * 0.5, canvasWidth, canvasHeight * 0.5);
+  } else {
+    // Curved top & lowered slim bottom ribbons (exact paths from FrameTemplateOverlay.tsx)
+    ctx.save();
+    ctx.scale(sx, sy);
 
-  const drawPath = (d: string, fill: string, alpha: number = 1) => {
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = fill;
-    ctx.fill(new Path2D(d));
-  };
+    const drawPath = (d: string, fill: string, alpha: number = 1) => {
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = fill;
+      ctx.fill(new Path2D(d));
+    };
 
-  // Top ribbons (lowered slightly for top-right animated logo)
-  drawPath('M 0,0 L 1080,0 L 1080,165 Q 680,45 0,92 Z', theme.accent, 0.92);
-  drawPath('M 0,0 L 1080,0 L 1080,132 Q 640,22 0,58 Z', theme.accentDark, 0.55);
-  drawPath('M 420,0 L 1080,0 L 1080,255 Q 820,125 420,0 Z', theme.primary, 1);
+    // Top ribbons (lowered slightly for top-right animated logo)
+    drawPath('M 0,0 L 1080,0 L 1080,165 Q 680,45 0,92 Z', theme.accent, 0.92);
+    drawPath('M 0,0 L 1080,0 L 1080,132 Q 640,22 0,58 Z', theme.accentDark, 0.55);
+    drawPath('M 420,0 L 1080,0 L 1080,255 Q 820,125 420,0 Z', theme.primary, 1);
 
-  // Lowered & slimmer bottom ribbons
-  drawPath('M 0,1688 Q 520,1800 1080,1706 L 1080,1920 L 0,1920 Z', theme.accentDark, 0.95);
-  drawPath('M 0,1712 Q 520,1828 1080,1732 L 1080,1920 L 0,1920 Z', theme.accent, 1);
-  drawPath('M 0,1752 Q 540,1858 1080,1770 L 1080,1920 L 0,1920 Z', theme.primary, 1);
-  drawPath('M 0,1805 Q 540,1892 1080,1818 L 1080,1920 L 0,1920 Z', theme.primaryDark, 0.6);
+    // Lowered & slimmer bottom ribbons
+    drawPath('M 0,1688 Q 520,1800 1080,1706 L 1080,1920 L 0,1920 Z', theme.accentDark, 0.95);
+    drawPath('M 0,1712 Q 520,1828 1080,1732 L 1080,1920 L 0,1920 Z', theme.accent, 1);
+    drawPath('M 0,1752 Q 540,1858 1080,1770 L 1080,1920 L 0,1920 Z', theme.primary, 1);
+    drawPath('M 0,1805 Q 540,1892 1080,1818 L 1080,1920 L 0,1920 Z', theme.primaryDark, 0.6);
 
-  ctx.restore();
+    ctx.restore();
+  }
 
   // Optional middle watermark pill ("PROPERTY OF | ...")
   if (frameConfig.showWatermarkPill && frameConfig.watermarkLabel.trim()) {
