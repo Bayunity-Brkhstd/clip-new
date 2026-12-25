@@ -1108,6 +1108,37 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     }
   }
 
+  // Preload Active Looping Top-Right Logo Watermark (Barakah Logo Loop)
+  let loadedTopLoopLogoVideo: HTMLVideoElement | null = null;
+  if (frameConfig && frameConfig.templateId !== 'none' && frameConfig.topLogoEnabled !== false) {
+    try {
+      loadedTopLoopLogoVideo = await new Promise<HTMLVideoElement>((resolve, reject) => {
+        const v = document.createElement('video');
+        v.crossOrigin = 'anonymous';
+        v.muted = true;
+        v.playsInline = true;
+        v.loop = true;
+        v.preload = 'auto';
+        const onReady = () => {
+          v.removeEventListener('loadeddata', onReady);
+          v.removeEventListener('error', onErr);
+          resolve(v);
+        };
+        const onErr = (e: Event) => {
+          v.removeEventListener('loadeddata', onReady);
+          v.removeEventListener('error', onErr);
+          reject(e);
+        };
+        v.addEventListener('loadeddata', onReady);
+        v.addEventListener('error', onErr);
+        v.src = '/logo-overlay-loop/barakah-logo-loop-white.webm';
+        v.load();
+      });
+    } catch (llErr) {
+      console.warn('Could not load top-right loop logo video for WebCodecs render:', llErr);
+    }
+  }
+
   const rawDuration = (endTime && endTime > startTime) ? (endTime - startTime) : (video.duration - startTime);
   const totalDuration = Math.max(1, Math.min(rawDuration, Math.max(1, video.duration - startTime)));
 
@@ -1666,6 +1697,42 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
       targetWidth,
       targetHeight
     );
+
+    // Draw Active Looping Top-Right Logo Watermark (Barakah Logo Loop)
+    if (loadedTopLoopLogoVideo && frameConfig && frameConfig.templateId !== 'none' && frameConfig.topLogoEnabled !== false) {
+      const lDur = loadedTopLoopLogoVideo.duration || 9.5;
+      const targetLogoTime = lDur > 0 ? (elapsedSec % lDur) : 0;
+      if (Math.abs(loadedTopLoopLogoVideo.currentTime - targetLogoTime) > 0.04) {
+        await new Promise<void>((res) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            loadedTopLoopLogoVideo!.removeEventListener('seeked', finish);
+            res();
+          };
+          loadedTopLoopLogoVideo!.addEventListener('seeked', finish);
+          try {
+            loadedTopLoopLogoVideo!.currentTime = targetLogoTime;
+          } catch {
+            finish();
+          }
+          setTimeout(finish, 80);
+        });
+      }
+      const vw = loadedTopLoopLogoVideo.videoWidth || 1920;
+      const vh = loadedTopLoopLogoVideo.videoHeight || 1080;
+      const szPct = Math.max(10, Math.min(60, frameConfig.topLogoSizePct ?? 26)) / 100;
+      const rxPct = Math.max(-5, Math.min(70, frameConfig.topLogoXPercent ?? 2)) / 100;
+      const tyPct = Math.max(-5, Math.min(30, frameConfig.topLogoYPercent ?? 0.5)) / 100;
+      const drawW = Math.round(targetWidth * szPct);
+      const drawH = Math.round(drawW * (vh / Math.max(1, vw)));
+      const drawX = targetWidth - drawW - Math.round(targetWidth * rxPct);
+      const drawY = Math.round(targetHeight * tyPct);
+      ctx.save();
+      ctx.drawImage(loadedTopLoopLogoVideo, drawX, drawY, drawW, drawH);
+      ctx.restore();
+    }
 
     // Draw Title Overlay (with CapCut-style animation, box styles & live spacing/position)
     drawTitleOnCanvas(

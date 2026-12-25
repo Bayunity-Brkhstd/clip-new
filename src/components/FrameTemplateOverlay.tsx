@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 export type FrameTemplateId =
   | 'none'
@@ -139,6 +139,24 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
   config,
   phoneWidth,
 }) => {
+  const topLogoVideoRef = useRef<HTMLVideoElement | null>(null);
+  const topLogoActive = Boolean(config.templateId && config.templateId !== 'none' && config.topLogoEnabled !== false);
+
+  useEffect(() => {
+    const v = topLogoVideoRef.current;
+    if (!topLogoActive || !v) return;
+    if (v.readyState >= 1 && v.currentTime < 0.6) {
+      try {
+        v.currentTime = 1.2;
+      } catch {
+        // ignore seek before ready
+      }
+    }
+    v.play().catch(() => {
+      // autoplay blocked by browser policy
+    });
+  }, [topLogoActive, config.templateId]);
+
   if (!config.templateId || config.templateId === 'none') return null;
 
   const theme =
@@ -222,19 +240,34 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
       {/* Active Looping Top-Right Logo Watermark (Barakah Logo Loop) */}
       {(config.topLogoEnabled !== false) && (
         <video
+          ref={topLogoVideoRef}
           src="/logo-overlay-loop/barakah-logo-loop-white.webm"
           autoPlay
           loop
           muted
           playsInline
+          preload="auto"
+          onLoadedMetadata={(e) => {
+            const v = e.currentTarget;
+            if (v.currentTime < 0.6 && v.duration > 1.5) {
+              try {
+                v.currentTime = 1.2;
+              } catch {
+                // ignore
+              }
+            }
+            v.play().catch(() => {});
+          }}
           style={{
             position: 'absolute',
             top: `${config.topLogoYPercent ?? 0.5}%`,
             right: `${config.topLogoXPercent ?? 2}%`,
             width: `${config.topLogoSizePct ?? 26}%`,
             height: 'auto',
+            display: 'block',
             objectFit: 'contain',
             pointerEvents: 'none',
+            filter: 'drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65))',
             zIndex: 34,
           }}
         />
