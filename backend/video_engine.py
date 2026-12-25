@@ -1877,12 +1877,15 @@ def _has_arabic_text(text: str) -> bool:
 
 
 def _wrap_ass_rtl_arabic(ass_text: str, is_arabic: bool) -> Tuple[str, str]:
-    """Return (font_override_tag, wrapped_text) for Arabic RTL subtitles in libass."""
+    """Return (font_override_tag, text) for Arabic RTL subtitles in libass.
+
+    Note: ASS inline override tags ({...}) split FriBidi runs in libass, so we
+    explicitly place Arabic word tokens in visual left-to-right order (reversed
+    logical order) and rely on HarfBuzz to shape each Arabic word natively RTL.
+    """
     if not is_arabic:
         return "", ass_text
-    # \fnNoto Naskh Arabic uses the bundled NotoNaskhArabic-VariableFont_wght.ttf
-    # Unicode RLE (\u202B) ... PDF (\u202C) forces right-to-left reading/layout order in HarfBuzz/libass
-    return r"\fnNoto Naskh Arabic\b1", f"\u202B{ass_text}\u202C"
+    return r"\fnNoto Naskh Arabic\b1", ass_text
 
 
 def clean_caption_text(text: str) -> str:
@@ -3034,10 +3037,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
             if style_preset == "clean_minimal" or num_words == 1:
                 cue_is_ar = bool(cue_item["isRtl"]) if cue_item.get("isRtl") is not None else _has_arabic_text(" ".join(raw_lines))
-                formatted_lines = [
-                    " ".join([escape_ass_text(w if _has_arabic_text(w) else apply_text_case(w, text_case)) for w in lw])
-                    for lw in lines_words
-                ]
+                formatted_lines = []
+                for lw in lines_words:
+                    tokens = [escape_ass_text(w if _has_arabic_text(w) else apply_text_case(w, text_case)) for w in lw]
+                    if cue_is_ar:
+                        tokens = list(reversed(tokens))
+                    formatted_lines.append(" ".join(tokens))
                 styled_text = r"\N".join(formatted_lines)
                 ar_tag, styled_text = _wrap_ass_rtl_arabic(styled_text, cue_is_ar)
                 events.append(
@@ -3064,6 +3069,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                             else:
                                 line_parts.append(w_txt)
                             word_cursor += 1
+                        if cue_is_ar:
+                            line_parts = list(reversed(line_parts))
                         formatted_lines.append(" ".join(line_parts))
                     styled_line = r"\N".join(formatted_lines)
                     ar_tag, styled_line = _wrap_ass_rtl_arabic(styled_line, cue_is_ar)
@@ -3251,8 +3258,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     else:
                         line_parts.append(w_txt)
 
-                styled_line = " ".join(line_parts)
                 chunk_is_ar = _has_arabic_text(" ".join(item["word_text"] for item in chunk))
+                styled_line = " ".join(reversed(line_parts)) if chunk_is_ar else " ".join(line_parts)
                 ar_tag, styled_line = _wrap_ass_rtl_arabic(styled_line, chunk_is_ar)
                 # Lock position to sub_y with \q2\an{sub_align}\pos(center_x, sub_y)
                 events.append(
@@ -3261,8 +3268,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
             # Keep caption text visible during natural speech pauses until next chunk starts
             if idle_slice and idle_slice[1] > idle_slice[0]:
-                unhighlighted_tail = " ".join(item["word_text"] for item in chunk)
-                chunk_is_ar = _has_arabic_text(unhighlighted_tail)
+                idle_tokens = [item["word_text"] for item in chunk]
+                chunk_is_ar = _has_arabic_text(" ".join(idle_tokens))
+                unhighlighted_tail = " ".join(reversed(idle_tokens)) if chunk_is_ar else " ".join(idle_tokens)
                 ar_tag, unhighlighted_tail = _wrap_ass_rtl_arabic(unhighlighted_tail, chunk_is_ar)
                 events.append(
                     f"Dialogue: 0,{format_ass_timestamp(idle_slice[0])},{format_ass_timestamp(idle_slice[1])},SubStyle,,0,0,0,,{{\\q2\\an{sub_align}\\pos({center_x},{sub_y}){ar_tag}}}{unhighlighted_tail}"
