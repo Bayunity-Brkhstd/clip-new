@@ -3005,7 +3005,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 continue
             st = max(0.0, float(cue.get("start", 0.0)) + sub_off)
             et = max(st + 0.15, float(cue.get("end", st + 0.5)) + sub_off)
-            parsed_cues.append({"text": str(raw_text).strip(), "start": st, "end": et})
+            parsed_cues.append({"text": str(raw_text).strip(), "start": st, "end": et, "isRtl": cue.get("isRtl")})
 
         parsed_cues.sort(key=lambda c: c["start"])
         for c_idx in range(len(parsed_cues) - 1):
@@ -3033,7 +3033,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             total_cue_dur = et - st
 
             if style_preset == "clean_minimal" or num_words == 1:
-                cue_is_ar = _has_arabic_text(" ".join(raw_lines))
+                cue_is_ar = bool(cue_item["isRtl"]) if cue_item.get("isRtl") is not None else _has_arabic_text(" ".join(raw_lines))
                 formatted_lines = [
                     " ".join([escape_ass_text(w if _has_arabic_text(w) else apply_text_case(w, text_case)) for w in lw])
                     for lw in lines_words
@@ -3044,7 +3044,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     f"Dialogue: 0,{format_ass_timestamp(st)},{format_ass_timestamp(et)},SubStyle,,0,0,0,,{{\\q2\\an{sub_align}\\pos({center_x},{sub_y}){ar_tag}}}{styled_text}"
                 )
             else:
-                cue_is_ar = _has_arabic_text(" ".join(raw_lines))
+                cue_is_ar = bool(cue_item["isRtl"]) if cue_item.get("isRtl") is not None else _has_arabic_text(" ".join(raw_lines))
                 slice_dur = total_cue_dur / num_words
                 time_slices = [
                     (st + (w_i * slice_dur), st + ((w_i + 1) * slice_dur) if w_i < num_words - 1 else et)

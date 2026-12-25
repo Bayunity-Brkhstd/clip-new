@@ -86,6 +86,15 @@ export const SubtitleCueEditor: React.FC<SubtitleCueEditorProps> = ({
     onChangeCues(deoverlapCues(updated, clipDuration));
   };
 
+  const handleToggleRtl = (id: string) => {
+    const nextCues = cues.map(c => {
+      if (c.id !== id) return c;
+      const current = c.isRtl ?? hasArabicText(c.text);
+      return { ...c, isRtl: !current, isEdited: true };
+    });
+    onChangeCues(nextCues);
+  };
+
   const handleDelete = (id: string) => {
     const updated = deleteCue(cues, id);
     onChangeCues(deoverlapCues(updated, clipDuration));
@@ -240,14 +249,14 @@ export const SubtitleCueEditor: React.FC<SubtitleCueEditorProps> = ({
                 <textarea
                   className="cue-text-input"
                   value={cue.text}
-                  dir={hasArabicText(cue.text) ? 'rtl' : 'ltr'}
+                  dir={(cue.isRtl ?? hasArabicText(cue.text)) ? 'rtl' : 'ltr'}
                   rows={cue.text.includes('\n') ? 2 : 1}
                   style={{
                     height: cue.text.includes('\n') ? '46px' : '32px',
                     lineHeight: '1.35',
-                    fontFamily: hasArabicText(cue.text) ? '"Noto Naskh Arabic", sans-serif' : undefined,
-                    fontSize: hasArabicText(cue.text) ? '0.96rem' : undefined,
-                    letterSpacing: hasArabicText(cue.text) ? '0' : undefined,
+                    fontFamily: (cue.isRtl ?? hasArabicText(cue.text)) ? '"Noto Naskh Arabic", sans-serif' : undefined,
+                    fontSize: (cue.isRtl ?? hasArabicText(cue.text)) ? '0.96rem' : undefined,
+                    letterSpacing: (cue.isRtl ?? hasArabicText(cue.text)) ? '0' : undefined,
                   }}
                   onChange={e => {
                     const val = e.target.value;
@@ -272,6 +281,34 @@ export const SubtitleCueEditor: React.FC<SubtitleCueEditorProps> = ({
 
                 {/* Tool Buttons */}
                 <div className="cue-tools-group">
+                  {(() => {
+                    const rtlOn = cue.isRtl ?? hasArabicText(cue.text);
+                    return (
+                      <button
+                        type="button"
+                        className="cue-tool-btn"
+                        onClick={() => handleToggleRtl(cue.id)}
+                        title={
+                          rtlOn
+                            ? 'Mode Arab / RTL: ON (Font Noto Naskh Arabic + Animasi Kanan → Kiri). Klik untuk mematikan.'
+                            : 'Mode Arab / RTL: OFF. Klik untuk mengaktifkan font Noto Naskh Arabic + animasi Kanan → Kiri.'
+                        }
+                        style={{
+                          width: 'auto',
+                          minWidth: '34px',
+                          padding: '0 6px',
+                          fontSize: '0.62rem',
+                          fontWeight: 800,
+                          letterSpacing: '0.02em',
+                          borderColor: rtlOn ? '#10b981' : 'rgba(148, 163, 184, 0.25)',
+                          background: rtlOn ? 'rgba(16, 185, 129, 0.2)' : undefined,
+                          color: rtlOn ? '#34d399' : '#94a3b8',
+                        }}
+                      >
+                        {rtlOn ? 'ع ON' : 'ع OFF'}
+                      </button>
+                    );
+                  })()}
                   <button
                     type="button"
                     className="cue-tool-btn split"

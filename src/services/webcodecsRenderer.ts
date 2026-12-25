@@ -662,9 +662,9 @@ function drawCaptionsOnCanvas(
     wordProgress = 1.0;
   }
 
-  // 3. Compute position and font sizing (auto-switch to Noto Naskh Arabic + RTL when Arabic detected)
+  // 3. Compute position and font sizing (auto-switch to Noto Naskh Arabic + RTL when Arabic detected or manually toggled ON)
   const chunkRawText = activeChunk.words.map(w => w.text).join(' ');
-  const isArabicLine = hasArabicText(chunkRawText);
+  const isArabicLine = activeChunk.isRtl ?? hasArabicText(chunkRawText);
   const scaleFactor = canvasWidth / 1080;
   const fontSize = Math.max(26, Math.round(baseFontSizePx * scaleFactor * (isArabicLine ? 1.12 : 1.0)));
   const effectiveFontFamily = isArabicLine

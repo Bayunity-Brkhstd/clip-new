@@ -10,6 +10,7 @@ export interface CaptionChunk {
   words: CaptionWord[];
   start: number;
   end: number;
+  isRtl?: boolean;
 }
 
 export const CAPTION_STYLE_CONFIG: Record<CaptionStyle, { highlight: string; sample: [string, string] }> = {

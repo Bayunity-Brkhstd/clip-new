@@ -36,6 +36,7 @@ export interface SubtitleCue {
   originalStart?: number;
   originalEnd?: number;
   isEdited?: boolean;
+  isRtl?: boolean;     // Manual override for Arabic / RTL font & right-to-left animation
 }
 
 export interface ViralClip {

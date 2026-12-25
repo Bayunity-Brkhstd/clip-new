@@ -76,6 +76,7 @@ interface CaptionChunk {
   words: CaptionWord[];
   start: number;
   end: number;
+  isRtl?: boolean;
 }
 
 function cleanCaptionText(text: string): string {
@@ -90,7 +91,7 @@ function cleanCaptionText(text: string): string {
     .replace(/\b(laughter|applause|music|cheering|snickering|giggle|cough)\b/gi, ' ')
     .replace(/^\s*[\.,…:;]+\s*/, '')
     .replace(/\s*[\.,…:;]+\s*$/, '')
-    .replace(/[^\w\s.,%&$?]|_/g, '')
+    .replace(/[^\w\s.,%&$?\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]|_/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -780,7 +781,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
           start: absStart + idx * slice,
           end: idx === flatTokens.length - 1 ? absEnd : absStart + (idx + 1) * slice,
         }));
-        customChunks.push({ words, start: absStart, end: absEnd });
+        customChunks.push({ words, start: absStart, end: absEnd, isRtl: cue.isRtl });
       }
       return customChunks.sort((a, b) => a.start - b.start);
     }
@@ -5636,7 +5637,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                   >
                     {(() => {
                       const activeChunkText = activeCaption ? activeCaption.chunk.words.map(w => w.text).join(' ') : '';
-                      const isArabicChunk = hasArabicText(activeChunkText);
+                      const isArabicChunk = activeCaption ? (activeCaption.chunk.isRtl ?? hasArabicText(activeChunkText)) : false;
                       return (
                         <span
                           className="wireframe-caption-text"
