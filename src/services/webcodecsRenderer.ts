@@ -1917,8 +1917,14 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     );
 
     // Draw Bouncing Subtitles Overlay (Strict check: only when subtitles are enabled and style is not none)
+    // For non-full letterbox ratios (1:1, 4:3, 16:9), place subtitle cleanly below the rounded card & speaker pill
     const isSubtitleActive = Boolean(subtitlesEnabled) && captionStyle !== 'none' && Boolean(captionChunks?.length);
     if (isSubtitleActive) {
+      const isLetterbox = aspectRatio === '1:1' || aspectRatio === '4:3' || aspectRatio === '16:9';
+      const effectiveSubY = isLetterbox
+        ? (aspectRatio === '1:1' ? 10.5 : aspectRatio === '4:3' ? 15.0 : 18.0)
+        : subtitleYPercent;
+      const effectiveSubMode: SubtitlePositionMode = isLetterbox ? 'bottom' : subtitlePositionMode;
       drawCaptionsOnCanvas(
         ctx,
         captionChunks,
@@ -1928,9 +1934,9 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
         captionStyle,
         captionFont,
         fontSizePx,
-        subtitleYPercent,
+        effectiveSubY,
         textCase,
-        subtitlePositionMode,
+        effectiveSubMode,
         subtitleCenterYPercent
       );
     }

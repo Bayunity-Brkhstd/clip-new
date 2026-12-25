@@ -5621,17 +5621,28 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                   <div
                     className={`wireframe-caption-overlay style-${captionStyle}${subtitlePositionMode === 'center' ? ' mode-center' : ''}`}
                     style={{
-                      ...(subtitlePositionMode === 'center'
+                      ...((aspectRatio === '1:1' || aspectRatio === '4:3' || aspectRatio === '16:9')
                         ? {
-                            top: `${safeSubCenterY}%`,
-                            bottom: 'auto',
-                            transform: 'translateY(-50%)',
-                          }
-                        : {
-                            bottom: `${safeSubtitleY}%`,
+                            bottom:
+                              aspectRatio === '1:1'
+                                ? '10.5%'
+                                : aspectRatio === '4:3'
+                                  ? '15.0%'
+                                  : '18.0%',
                             top: 'auto',
                             transform: 'none',
-                          }),
+                          }
+                        : subtitlePositionMode === 'center'
+                          ? {
+                              top: `${safeSubCenterY}%`,
+                              bottom: 'auto',
+                              transform: 'translateY(-50%)',
+                            }
+                          : {
+                              bottom: `${safeSubtitleY}%`,
+                              top: 'auto',
+                              transform: 'none',
+                            }),
                       zIndex: 35,
                       pointerEvents: 'none',
                     }}

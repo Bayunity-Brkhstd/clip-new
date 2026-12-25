@@ -2804,6 +2804,11 @@ def generate_ass_file(
             effective_sub_pct = float(subtitle_y_percent) if subtitle_y_percent is not None else 10.0
             sub_y = int(round(1080 * (1.0 - (effective_sub_pct / 100.0))))
             sub_y = max(40, min(1040, sub_y))
+    elif target_aspect_ratio in ("1:1", "4:3", "16:9"):
+        # For non-full letterbox aspect ratios, place subtitle cleanly BELOW the rounded video card & speaker pill
+        lb_sub_pct = 10.5 if target_aspect_ratio == "1:1" else (15.0 if target_aspect_ratio == "4:3" else 18.0)
+        sub_y = int(round(1920 * (1.0 - (lb_sub_pct / 100.0))))
+        sub_y = max(content_bot + est_sub_h + 48, min(1860, sub_y))
     elif subtitle_position_mode == "center":
         sub_y = int(round(1920 * (subtitle_center_y_percent / 100.0)))
         sub_y = max(content_top + 40, min(content_bot - 40, sub_y))
@@ -3991,6 +3996,7 @@ def render_clip_to_mp4(
             if is_streamer and facecam and (facecam_position or "auto").lower() == "auto":
                 face_box = {"found": True, "facecam": True, **facecam}
 
+    has_frame_overlay = bool(frame_overlay_path and os.path.exists(frame_overlay_path))
     filter_complex, out_video_map = build_ffmpeg_filtergraph(
         aspect_ratio=aspect_ratio,
         background_style=background_style,
@@ -3998,7 +4004,8 @@ def render_clip_to_mp4(
         streamer_preset=streamer_preset,
         title_text=title_text if not (title_overlay_path and os.path.exists(title_overlay_path)) else None,
         title_position=title_position,
-        ass_subtitles_path=ass_subtitles_path,
+        # When frame overlay is active, burn ASS subtitles AFTER the frame so opaque frame backgrounds never cover them
+        ass_subtitles_path=None if has_frame_overlay else ass_subtitles_path,
         face_box=face_box,
         title_y_percent=title_y_percent,
         crop_x_percent=crop_x_percent,
@@ -4012,7 +4019,7 @@ def render_clip_to_mp4(
     dur = max(1.0, float(clip_duration))
 
     # 0. Apply Creator / Quote Frame Template Overlay (ribbons, speaker pill, script, bottom-center logo)
-    if frame_overlay_path and os.path.exists(frame_overlay_path):
+    if has_frame_overlay:
         f_idx = input_idx_counter
         input_idx_counter += 1
         extra_input_args.extend(["-i", str(frame_overlay_path)])
@@ -4041,6 +4048,25 @@ def render_clip_to_mp4(
                 f"{out_video_map}[loop_logo_proc]overlay=x=W-w-{ll_pad_r}:y={ll_pad_t}:shortest=1[v_with_loop_logo]"
             )
             out_video_map = "[v_with_loop_logo]"
+
+        # Burn ASS subtitles ABOVE the frame overlay so subtitles placed below 1:1/4:3/16:9 cards are always visible
+        if ass_subtitles_path and os.path.exists(ass_subtitles_path):
+            has_dialogue = False
+            try:
+                with open(ass_subtitles_path, "r", encoding="utf-8", errors="ignore") as f_ass:
+                    has_dialogue = any(line.strip().startswith("Dialogue:") for line in f_ass)
+            except Exception:
+                has_dialogue = True
+            if has_dialogue:
+                raw_ass = str(Path(ass_subtitles_path).resolve()).replace("\\", "/")
+                escaped_ass = raw_ass.replace(":", "\\:").replace("'", "'\\''")
+                if FONTS_DIR.exists() and (any(FONTS_DIR.glob("*.ttf")) or any(FONTS_DIR.glob("*.otf")) or any(FONTS_DIR.glob("*.woff*"))):
+                    raw_fonts = str(FONTS_DIR.resolve()).replace("\\", "/")
+                    escaped_fonts = raw_fonts.replace("'", "'\\''").replace(":", "\\:")
+                    filter_chains.append(f"{out_video_map}subtitles=filename='{escaped_ass}':fontsdir='{escaped_fonts}'[v_with_sub_over_frame]")
+                else:
+                    filter_chains.append(f"{out_video_map}subtitles=filename='{escaped_ass}'[v_with_sub_over_frame]")
+                out_video_map = "[v_with_sub_over_frame]"
 
     # 1. Apply Title Overlay (Full-Color Emojis & Styled Title Boxes) with CapCut-style animation
     if title_overlay_path and os.path.exists(title_overlay_path):
