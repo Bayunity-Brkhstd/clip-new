@@ -385,7 +385,7 @@ function drawFrameTemplateOnCanvas(
     ctx.restore();
   }
 
-  // Speaker Name Pill (centered gold badge straddling bottom border for 1:1, 4:3, 16:9; bottom-left pill+script for 9:16/landscape)
+  // Speaker Name Pill + matching centered Script Label (straddling bottom border for 1:1, 4:3, 16:9)
   if (lbBounds) {
     if (frameConfig.templateId !== 'bottom_fade' && frameConfig.speakerText.trim()) {
       const pillFontPx = Math.round(9.5 * u);
@@ -417,6 +417,21 @@ function drawFrameTemplateOnCanvas(
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(pillText, canvasWidth / 2, pillY + pillH / 2 + 1, maxPillW - padX * 2);
+      ctx.restore();
+    }
+    if (frameConfig.templateId !== 'bottom_fade' && frameConfig.scriptLabel.trim()) {
+      const scriptFontPx = Math.round(16.5 * u);
+      ctx.save();
+      ctx.translate(canvasWidth / 2, lbBounds.bottom * sy - 20 * u);
+      ctx.rotate((-3 * Math.PI) / 180);
+      ctx.font = `400 ${scriptFontPx}px Yellowtail, Pacifico, cursive`;
+      ctx.fillStyle = theme.scriptColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0,0,0,0.72)';
+      ctx.shadowBlur = 10 * u * 0.5;
+      ctx.shadowOffsetY = 2 * u * 0.4;
+      ctx.fillText(frameConfig.scriptLabel.trim(), 0, 0);
       ctx.restore();
     }
   } else {
