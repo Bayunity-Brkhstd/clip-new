@@ -5619,7 +5619,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                 {/* Subtitle Overlay with Real-time Up/Down Position & Scaled Font */}
                 {captionStyle !== 'none' && (
                   <div
-                    className={`wireframe-caption-overlay style-${captionStyle}${subtitlePositionMode === 'center' ? ' mode-center' : ''}`}
+                    className={`wireframe-caption-overlay style-${captionStyle}${!(aspectRatio === '1:1' || aspectRatio === '4:3' || aspectRatio === '16:9') && subtitlePositionMode === 'center' ? ' mode-center' : ''}`}
                     style={{
                       ...((aspectRatio === '1:1' || aspectRatio === '4:3' || aspectRatio === '16:9')
                         ? {
