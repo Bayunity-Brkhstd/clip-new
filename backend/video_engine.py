@@ -3724,6 +3724,7 @@ def build_ffmpeg_filtergraph(
     title_y_percent: Optional[float] = None,
     crop_x_percent: Optional[float] = None,
     face_track: Optional[Dict[str, Any]] = None,
+    video_effects: Optional[Dict[str, Any]] = None,
 ) -> Tuple[str, str]:
     """
     Constructs the FFmpeg -filter_complex chain with proper aspect ratio center-cropping.
@@ -3742,6 +3743,7 @@ def build_ffmpeg_filtergraph(
         title_y_percent=title_y_percent,
         crop_x_percent=crop_x_percent,
         face_track=face_track,
+        video_effects=video_effects,
     )
 
 
@@ -3866,6 +3868,8 @@ def render_clip_to_mp4(
     # Creator / Quote Frame Template PNG overlay
     frame_overlay_path: Optional[str] = None,
     frame_config: Optional[Dict[str, Any]] = None,
+    # Video Effects (safe allowlist from filters.rs, above video / below overlays)
+    video_effects: Optional[Dict[str, Any]] = None,
     # Watermark options
     watermark_enabled: bool = False,
     watermark_type: str = "image",
@@ -3967,6 +3971,7 @@ def render_clip_to_mp4(
         title_y_percent=title_y_percent,
         crop_x_percent=crop_x_percent,
         face_track=face_track,
+        video_effects=video_effects,
     )
 
     filter_chains = [filter_complex]

@@ -75,6 +75,8 @@ class RenderSettingsModel(BaseModel):
     low_ram_mode: Optional[bool] = False
     # Creator / Quote Frame Template Overlay
     frame_config: Optional[Dict[str, Any]] = None
+    # Video Effects (safe allowlist from filters.rs, above video / below overlays)
+    video_effects: Optional[Dict[str, Any]] = None
 
 class RenderBatchRequest(BaseModel):
     video_url: str

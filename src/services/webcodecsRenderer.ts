@@ -1,8 +1,9 @@
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
 import { CAPTION_STYLE_CONFIG, applyLetterCase, getFontWeightForFamily, getFontFamilyWithFallback, wrapTitleSmart } from './captionUtils';
 import type { CaptionChunk } from './captionUtils';
-import type { CaptionStyle, SubtitlePositionMode, TitleAnimationOption, TitleBoxStyleOption } from '../types';
+import type { CaptionStyle, SubtitlePositionMode, TitleAnimationOption, TitleBoxStyleOption, VideoEffectsConfig } from '../types';
 import { FRAME_TEMPLATE_THEMES, type FrameTemplateConfig } from '../components/FrameTemplateOverlay';
+import { getVideoEffectCssFilter, getVideoEffectOverlayMeta, hasActiveVideoEffects } from '../components/VideoEffectsOverlay';
 import { detectFaceClientSide } from '../utils/clientFaceDetector';
 import { mixClientAudioTracks, resolveMediaAssetUrl } from './clientAudioMixer';
 
@@ -31,6 +32,8 @@ export interface WebCodecsRenderOptions {
   titleMaxWidthPct?: number;
   // Frame Template Overlay
   frameConfig?: FrameTemplateConfig;
+  // Video Effects (strictly above video, below frame/subtitle/title/watermark)
+  videoEffects?: VideoEffectsConfig;
   // Subtitles
   subtitlesEnabled?: boolean;
   captionChunks?: CaptionChunk[];
@@ -935,6 +938,7 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     titlePaddingScale = 1.0,
     titleMaxWidthPct = 88,
     frameConfig,
+    videoEffects,
     lowRamMode = false,
     subtitlesEnabled = true,
     captionChunks,
@@ -1609,6 +1613,50 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
 
     const elapsedSec = currentSec - startTime;
     const captionTimestamp = (clipTimeOffset > 0 ? (clipTimeOffset + elapsedSec) : currentSec) - subtitleOffsetSeconds;
+
+    // Draw Video Effects layer (strictly ABOVE video, BELOW frame, title, subtitle & watermark)
+    if (hasActiveVideoEffects(videoEffects)) {
+      const cssFilter = getVideoEffectCssFilter(videoEffects);
+      const needsMirror = Boolean(videoEffects?.mirror);
+      if ((cssFilter && cssFilter !== 'none') || needsMirror) {
+        const snap = document.createElement('canvas');
+        snap.width = targetWidth;
+        snap.height = targetHeight;
+        const sctx = snap.getContext('2d');
+        if (sctx) {
+          sctx.drawImage(canvas, 0, 0);
+          ctx.save();
+          ctx.clearRect(0, 0, targetWidth, targetHeight);
+          if (cssFilter && cssFilter !== 'none') ctx.filter = cssFilter;
+          if (needsMirror) {
+            ctx.translate(targetWidth, 0);
+            ctx.scale(-1, 1);
+          }
+          ctx.drawImage(snap, 0, 0);
+          ctx.restore();
+        }
+      }
+      const { vignetteAlpha, tint } = getVideoEffectOverlayMeta(videoEffects);
+      if (tint) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = tint;
+        ctx.fillRect(0, 0, targetWidth, targetHeight);
+        ctx.restore();
+      }
+      if (vignetteAlpha > 0) {
+        ctx.save();
+        const cx = targetWidth / 2;
+        const cy = targetHeight / 2;
+        const rad = Math.max(targetWidth, targetHeight) * 0.78;
+        const vgrad = ctx.createRadialGradient(cx, cy, rad * 0.35, cx, cy, rad);
+        vgrad.addColorStop(0, 'rgba(0,0,0,0)');
+        vgrad.addColorStop(1, `rgba(0,0,0,${vignetteAlpha.toFixed(2)})`);
+        ctx.fillStyle = vgrad;
+        ctx.fillRect(0, 0, targetWidth, targetHeight);
+        ctx.restore();
+      }
+    }
 
     // Draw Frame Template Overlay (Ribbons, Script Label, Speaker Pill, Logo)
     drawFrameTemplateOnCanvas(

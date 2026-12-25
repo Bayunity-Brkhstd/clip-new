@@ -567,6 +567,7 @@ async def render_single_batch_clip(
             title_anim_duration_sec=float(getattr(settings, "title_anim_duration_sec", 0.55) or 0.55),
             frame_overlay_path=frame_overlay_path,
             frame_config=raw_frame_cfg,
+            video_effects=getattr(settings, "video_effects", None),
             watermark_enabled=bool(settings.watermark_enabled),
             watermark_type=settings.watermark_type or "image",
             watermark_image_path=settings.watermark_file_path,

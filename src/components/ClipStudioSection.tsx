@@ -42,6 +42,7 @@ import type {
   BatchRenderProgress,
   SourcePrepProgress,
   HardwareAccelOption,
+  VideoEffectsConfig,
   HardwareAccelInfo,
   FontItem,
   TranscriptLine,
@@ -55,6 +56,13 @@ import {
   FrameTemplateOverlay,
   type FrameTemplateConfig,
 } from './FrameTemplateOverlay';
+import { VideoEffectsStudio } from './VideoEffectsStudio';
+import {
+  DEFAULT_VIDEO_EFFECTS_CONFIG,
+  VideoEffectsOverlay,
+  getVideoEffectCssFilter,
+  hasActiveVideoEffects,
+} from './VideoEffectsOverlay';
 import { sliceTranscriptForClip } from '../utils/subtitleUtils';
 
 interface CaptionWord {
@@ -504,6 +512,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
   const [previewTitleAnimKey, setPreviewTitleAnimKey] = useState<number>(0);
   const [customClipRanges, setCustomClipRanges] = useState<Record<string, { start: number; end: number }>>({});
   const [frameConfig, setFrameConfig] = useState<FrameTemplateConfig>(DEFAULT_FRAME_TEMPLATE_CONFIG);
+  const [videoEffects, setVideoEffects] = useState<VideoEffectsConfig>(DEFAULT_VIDEO_EFFECTS_CONFIG);
   const [lowRamMode, setLowRamMode] = useState<boolean>(() => {
     try {
       return localStorage.getItem('cheat_clip_low_ram_mode') === '1';
@@ -2130,6 +2139,8 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
       lowRamMode,
       // Creator / Quote Frame Template Overlay
       frameConfig: frameConfig.templateId !== 'none' ? frameConfig : undefined,
+      // Video Effects (strictly above video, below frame/subtitle/title/watermark)
+      videoEffects: hasActiveVideoEffects(videoEffects) ? videoEffects : undefined,
     });
   };
 
@@ -2263,6 +2274,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                 { id: 'subtitles', label: 'Subtitle', badge: captionStyle === 'none' ? 'OFF' : 'ON' },
                 { id: 'anim', label: 'Animasi & Crop', badge: titleAnimationMode ? 'ON' : 'OFF' },
                 { id: 'frame', label: 'Frame & Logo', badge: frameConfig.templateId === 'none' ? 'OFF' : 'ON' },
+                { id: 'effects', label: 'Efek Video', badge: hasActiveVideoEffects(videoEffects) ? 'ON' : 'OFF' },
                 { id: 'bgm', label: 'BGM', badge: bgmEnabled && bgmFilePath ? 'ON' : 'OFF' },
                 { id: 'sfx', label: 'Hook SFX', badge: hookSfxFilePath ? 'ON' : 'OFF' },
                 { id: 'audio', label: 'Audio', badge: `${originalAudioVolume}%` },
@@ -3868,6 +3880,12 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
             onChange={setFrameConfig}
           />
 
+          {/* Video Effects Studio (layer strictly ABOVE video, BELOW frame/subtitle/title/watermark) */}
+          <VideoEffectsStudio
+            config={videoEffects}
+            onChange={setVideoEffects}
+          />
+
           {/* 6. Background Music (BGM) */}
           <div className="studio-card-group group-bgm">
             <div className="group-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -5191,11 +5209,13 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                   {/* Content scaled by aspect ratio with real playable video */}
                   <div
                     className={`wireframe-content-box aspect-${aspectRatio.replace(':', '').replace('_', '')} ${streamerPreset === 'split_top_cam' ? 'split-mode' : ''}`}
-                    style={
-                      streamerPreset === 'dual_face' && aspectRatio === '9:16'
+                    style={{
+                      ...(streamerPreset === 'dual_face' && aspectRatio === '9:16'
                         ? { position: 'absolute', top: 0, left: 0, right: 0, height: '50%', width: '100%', overflow: 'hidden' }
-                        : undefined
-                    }
+                        : {}),
+                      filter: getVideoEffectCssFilter(videoEffects),
+                      transform: videoEffects.enabled && videoEffects.mirror ? 'scaleX(-1)' : undefined,
+                    }}
                   >
                     <div className="wireframe-content-inner">
                       {/* HTML5 or YouTube Player slot - ALWAYS STABLY MOUNTED */}
@@ -5338,6 +5358,8 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                         background: '#05080f',
                         zIndex: 4,
                         pointerEvents: 'none',
+                        filter: getVideoEffectCssFilter(videoEffects),
+                        transform: videoEffects.enabled && videoEffects.mirror ? 'scaleX(-1)' : undefined,
                       }}
                     >
                       {videoUrl && (videoUrl.endsWith('.mp4') || videoUrl.endsWith('.webm') || videoUrl.endsWith('.mov') || videoUrl.endsWith('.mkv') || videoUrl.includes('/api/video') || videoUrl.startsWith('blob:') || videoId?.startsWith('upload_') || videoId?.startsWith('gdrive_')) ? (
@@ -5440,6 +5462,9 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                     </div>
                   </div>
                 )}
+
+                {/* Video Effects Overlay (strictly ABOVE video, BELOW frame/subtitle/title/watermark) */}
+                <VideoEffectsOverlay config={videoEffects} />
 
                 {/* Creator / Dakwah Ribbon Frame Template Overlay */}
                 <FrameTemplateOverlay

@@ -1920,7 +1920,8 @@
 /* Hide all panels by default when in compact Menu Box mode */
 .studio-tabbed-pane:not(.show-all-panels) > .studio-card-group,
 .studio-tabbed-pane:not(.show-all-panels) > .tas-card,
-.studio-tabbed-pane:not(.show-all-panels) > .fts-card {
+.studio-tabbed-pane:not(.show-all-panels) > .fts-card,
+.studio-tabbed-pane:not(.show-all-panels) > .ves-card {
   display: none;
 }
 
@@ -1931,6 +1932,7 @@
 .studio-tabbed-pane[data-active-panel="subtitles"] > .group-subtitles,
 .studio-tabbed-pane[data-active-panel="anim"] > .tas-card,
 .studio-tabbed-pane[data-active-panel="frame"] > .fts-card,
+.studio-tabbed-pane[data-active-panel="effects"] > .ves-card,
 .studio-tabbed-pane[data-active-panel="bgm"] > .group-bgm,
 .studio-tabbed-pane[data-active-panel="sfx"] > .group-sfx,
 .studio-tabbed-pane[data-active-panel="audio"] > .group-audio-boost,

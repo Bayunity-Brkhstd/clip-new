@@ -18,6 +18,7 @@ def build_ffmpeg_filtergraph(
     title_y_percent: Optional[float] = None,
     crop_x_percent: Optional[float] = None,
     face_track: Optional[Dict[str, Any]] = None,
+    video_effects: Optional[Dict[str, Any]] = None,
 ) -> Tuple[str, str]:
     """
     Constructs the FFmpeg -filter_complex chain with proper aspect ratio center-cropping.
@@ -342,6 +343,17 @@ def build_ffmpeg_filtergraph(
                 f"[v_pts]{crop_169},pad=1080:1920:0:656:black[layout_base]"
             )
         current_v = "[layout_base]"
+
+    # 1.5. Video Effects (strictly ABOVE video/layout, BELOW subtitles, title, frame & watermark)
+    if video_effects:
+        try:
+            from backend.services.video_effects import build_ffmpeg_effect_chain
+            fx_chain = build_ffmpeg_effect_chain(video_effects)
+            if fx_chain:
+                filters.append(f"{current_v}{fx_chain}[v_fx]")
+                current_v = "[v_fx]"
+        except Exception:
+            pass
 
     # 2. Subtitles & Title Burning via libass (.ass)
     # (If ass_subtitles_path is provided, it contains BOTH the title and subtitles rendered with exact matching fonts)

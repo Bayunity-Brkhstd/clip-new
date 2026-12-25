@@ -126,6 +126,37 @@ export interface HardwareAccelInfo {
   }>;
 }
 
+export type VideoEffectPresetId =
+  | 'none'
+  | 'cinematic'
+  | 'vintage'
+  | 'bw_noir'
+  | 'warm_sunset'
+  | 'cool_teal'
+  | 'cyberpunk'
+  | 'golden_hour'
+  | 'vivid_pop'
+  | 'dreamy_soft'
+  | 'retro_vhs'
+  | 'high_contrast';
+
+export interface VideoEffectsConfig {
+  enabled: boolean;
+  preset: VideoEffectPresetId;
+  brightness: number; // -0.4 to 0.4
+  contrast: number;   // 0.5 to 2.0
+  saturation: number; // 0 to 2.5
+  hue: number;        // -180 to 180
+  blur: number;       // 0 to 12
+  sharpen: number;    // 0 to 2.0
+  vignette: number;   // 0 to 100
+  grain: number;      // 0 to 100
+  sepia: number;      // 0 to 100
+  invert: boolean;
+  mirror: boolean;
+  customFilter: string; // validated against filters.rs allowlist
+}
+
 export interface RenderSettings {
   renderEngine?: 'server' | 'client';
   aspectRatio: AspectRatioOption;
@@ -203,6 +234,8 @@ export interface RenderSettings {
   disableSeo?: boolean;
   // Low-RAM / No-GPU Optimization Mode (720p, 24fps, 3.8 Mbps, ultrafast CPU)
   lowRamMode?: boolean;
+  // Video Effects (strictly above video, below frame/subtitle/title/watermark)
+  videoEffects?: VideoEffectsConfig;
   // Creator / Quote Frame Template Overlay
   frameConfig?: {
     templateId: 'none' | 'emerald_gold' | 'royal_navy' | 'obsidian_cyan' | 'warm_cream' | 'crimson_luxe' | 'bottom_fade';
