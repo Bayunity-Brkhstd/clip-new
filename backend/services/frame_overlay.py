@@ -155,7 +155,79 @@ def render_frame_overlay_png(
         layer = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
         draw = ImageDraw.Draw(layer)
 
-    if template_id == "bottom_fade":
+    ar_norm = (aspect_ratio or "9:16").strip().lower()
+    lb_map = {
+        "1:1": (420, 1500),
+        "4:3": (555, 1365),
+        "16:9": (656, 1264),
+    }
+
+    if ar_norm in lb_map:
+        # Rounded Card Studio Frame with subtle Islamic 8-point star geometric pattern
+        t_raw, b_raw = lb_map[ar_norm]
+        t_y = int(round(t_raw * sy))
+        b_y = int(round(b_raw * sy))
+        inset_x = int(round(32 * sx))
+        rad = int(round(46 * sx))
+
+        bg_hex = "#070a10" if template_id == "bottom_fade" else theme["primary"]
+        bg_dark_hex = "#020408" if template_id == "bottom_fade" else theme["primaryDark"]
+        c_top = _hex_to_rgba(bg_hex, 1.0)
+        c_mid = _hex_to_rgba(bg_dark_hex, 1.0)
+
+        # Vertical themed gradient background
+        col = Image.new("RGBA", (1, canvas_h), c_top)
+        px = col.load()
+        for y in range(canvas_h):
+            t_frac = y / max(1.0, float(canvas_h - 1))
+            d_amt = 1.0 - abs(2.0 * t_frac - 1.0)
+            px[0, y] = (
+                int(c_top[0] + (c_mid[0] - c_top[0]) * d_amt),
+                int(c_top[1] + (c_mid[1] - c_top[1]) * d_amt),
+                int(c_top[2] + (c_mid[2] - c_top[2]) * d_amt),
+                255,
+            )
+        img = col.resize((canvas_w, canvas_h), Image.NEAREST)
+
+        # Subtle geometric 8-point star pattern layer
+        pat_layer = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
+        pd = ImageDraw.Draw(pat_layer)
+        pat_rgba = (140, 69, 32, 28) if template_id == "warm_cream" else (255, 255, 255, 16)
+        tile = max(48, int(round(120 * sx)))
+        half_sq = int(round(32 * sx))
+        ring_r = int(round(46 * sx))
+        for py in range(0, canvas_h + tile, tile):
+            for px_i in range(0, canvas_w + tile, tile):
+                cx = px_i + tile // 2
+                cy = py + tile // 2
+                pd.rectangle([cx - half_sq, cy - half_sq, cx + half_sq, cy + half_sq], outline=pat_rgba, width=1)
+                diag = int(round(half_sq * 1.414))
+                pd.polygon([(cx, cy - diag), (cx + diag, cy), (cx, cy + diag), (cx - diag, cy)], outline=pat_rgba)
+                pd.ellipse([cx - ring_r, cy - ring_r, cx + ring_r, cy + ring_r], outline=pat_rgba, width=1)
+        img = Image.alpha_composite(img, pat_layer)
+
+        # Punch out rounded transparent video cutout window
+        mask_draw = ImageDraw.Draw(img)
+        mask_draw.rounded_rectangle(
+            [inset_x, t_y, canvas_w - inset_x, b_y],
+            radius=rad,
+            fill=(0, 0, 0, 0),
+        )
+
+        # Crisp rounded accent border hugging the video card
+        bar_hex = "#ffffff" if template_id == "bottom_fade" else theme["accent"]
+        border_rgba = _hex_to_rgba(bar_hex, 0.65 if template_id == "bottom_fade" else 1.0)
+        border_layer = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(border_layer)
+        bd.rounded_rectangle(
+            [inset_x, t_y, canvas_w - inset_x, b_y],
+            radius=rad,
+            outline=border_rgba,
+            width=max(3, int(round(5.5 * sx))),
+        )
+        img = Image.alpha_composite(img, border_layer)
+        draw_main = ImageDraw.Draw(img)
+    elif template_id == "bottom_fade":
         # Smooth vertical black gradient fade rising from bottom (1.0) to 50% height (0.5)
         stops = [
             (0.00, 0.96),
@@ -183,6 +255,7 @@ def render_frame_overlay_png(
             if a > 0:
                 px[0, y] = (0, 0, 0, a)
         img = col.resize((canvas_w, canvas_h), Image.NEAREST)
+        draw_main = ImageDraw.Draw(img)
     else:
         # Top curved accent sweeps (lowered slightly for top-right animated logo)
         top_accent_1 = [pt(0, 0), pt(1080, 0), pt(1080, 165)] + _quad_curve_points(pt(1080, 165), pt(680, 45), pt(0, 92))
@@ -206,76 +279,10 @@ def render_frame_overlay_png(
 
         bot_primary_dark = _quad_curve_points(pt(0, 1805), pt(540, 1892), pt(1080, 1818)) + [pt(1080, 1920), pt(0, 1920)]
         draw_poly(bot_primary_dark, theme["primaryDark"], 0.6)
-
-    draw_main = ImageDraw.Draw(img)
-
-    # Aspect-Ratio-Aware Pro Bezel Frame for 1:1, 4:3, 16:9 letterbox & 16:9_landscape
-    ar_norm = (aspect_ratio or "9:16").strip().lower()
-    bar_hex = "#ffffff" if template_id == "bottom_fade" else theme["accent"]
-    lb_map = {
-        "1:1": (420, 1500),
-        "4:3": (555, 1365),
-        "16:9": (656, 1264),
-    }
-    if ar_norm in lb_map:
-        t_raw, b_raw = lb_map[ar_norm]
-        t_y = int(round(t_raw * sy))
-        b_y = int(round(b_raw * sy))
-        # Full Top & Bottom Minimalist Grid Background (video window stays completely clear)
-        grid_layer = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
-        gd = ImageDraw.Draw(grid_layer)
-        bg_hex = "#070a10" if template_id == "bottom_fade" else theme["primaryDark"]
-        bg_rgba = _hex_to_rgba(bg_hex, 0.96)
-        gd.rectangle([0, 0, canvas_w, t_y], fill=bg_rgba)
-        gd.rectangle([0, b_y, canvas_w, canvas_h], fill=bg_rgba)
-
-        line_layer = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
-        ld = ImageDraw.Draw(line_layer)
-        grid_line_rgba = (
-            (140, 69, 32, 38)
-            if template_id == "warm_cream"
-            else (255, 255, 255, 22 if template_id == "bottom_fade" else 26)
-        )
-        step_x = max(16, int(round(60 * sx)))
-        step_y = max(16, int(round(60 * sy)))
-        gw = max(1, int(round(1.5 * sx)))
-        for gx in range(0, canvas_w + 1, step_x):
-            ld.line([(gx, 0), (gx, t_y)], fill=grid_line_rgba, width=gw)
-            ld.line([(gx, b_y), (gx, canvas_h)], fill=grid_line_rgba, width=gw)
-        for gy in range(0, t_y + 1, step_y):
-            ld.line([(0, gy), (canvas_w, gy)], fill=grid_line_rgba, width=gw)
-        for gy in range(b_y, canvas_h + 1, step_y):
-            ld.line([(0, gy), (canvas_w, gy)], fill=grid_line_rgba, width=gw)
-        grid_layer = Image.alpha_composite(grid_layer, line_layer)
-        img = Image.alpha_composite(grid_layer, img)
-
-        bezel = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
-        bd = ImageDraw.Draw(bezel)
-        c_main = _hex_to_rgba(bar_hex, 0.92 if template_id != "bottom_fade" else 0.45)
-        c_soft = _hex_to_rgba(bar_hex, 0.32 if template_id != "bottom_fade" else 0.20)
-        c_box = _hex_to_rgba(bar_hex, 0.72 if template_id != "bottom_fade" else 0.38)
-        # Viewport border
-        bd.rectangle([int(14 * sx), t_y, int(1066 * sx), b_y], outline=c_box, width=max(2, int(round(2.5 * sx))))
-        # Hairline horizontal bars
-        bd.line([(0, t_y), (canvas_w, t_y)], fill=c_main, width=max(2, int(round(4 * sy))))
-        bd.line([(0, b_y), (canvas_w, b_y)], fill=c_main, width=max(2, int(round(4 * sy))))
-        bd.line([(0, t_y - int(8 * sy)), (canvas_w, t_y - int(8 * sy))], fill=c_soft, width=max(1, int(round(1.2 * sy))))
-        bd.line([(0, b_y + int(8 * sy)), (canvas_w, b_y + int(8 * sy))], fill=c_soft, width=max(1, int(round(1.2 * sy))))
-        # Center accent ticks
-        bd.rounded_rectangle([int(440 * sx), t_y - int(3 * sy), int(640 * sx), t_y + int(3 * sy)], radius=3, fill=c_main)
-        bd.rounded_rectangle([int(440 * sx), b_y - int(3 * sy), int(640 * sx), b_y + int(3 * sy)], radius=3, fill=c_main)
-        # Corner L-brackets
-        pad_x = int(round(28 * sx))
-        pad_y = int(round(18 * sy))
-        clen = int(round(78 * sx))
-        lw = max(3, int(round(5 * sx)))
-        bd.line([(pad_x, t_y + pad_y + clen), (pad_x, t_y + pad_y), (pad_x + clen, t_y + pad_y)], fill=c_main, width=lw)
-        bd.line([(canvas_w - pad_x - clen, t_y + pad_y), (canvas_w - pad_x, t_y + pad_y), (canvas_w - pad_x, t_y + pad_y + clen)], fill=c_main, width=lw)
-        bd.line([(pad_x, b_y - pad_y - clen), (pad_x, b_y - pad_y), (pad_x + clen, b_y - pad_y)], fill=c_main, width=lw)
-        bd.line([(canvas_w - pad_x - clen, b_y - pad_y), (canvas_w - pad_x, b_y - pad_y), (canvas_w - pad_x, b_y - pad_y - clen)], fill=c_main, width=lw)
-        img = Image.alpha_composite(img, bezel)
         draw_main = ImageDraw.Draw(img)
-    elif ar_norm == "16:9_landscape":
+
+    if ar_norm == "16:9_landscape":
+        bar_hex = "#ffffff" if template_id == "bottom_fade" else theme["accent"]
         bezel = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
         bd = ImageDraw.Draw(bezel)
         c_box = _hex_to_rgba(bar_hex, 0.48 if template_id != "bottom_fade" else 0.30)
@@ -321,60 +328,86 @@ def render_frame_overlay_png(
         img = Image.alpha_composite(img, wm_layer)
         draw_main = ImageDraw.Draw(img)
 
-    # Snap speaker pill & script label right below the video card for 1:1, 4:3, 16:9 letterbox
-    speaker_bottom_pct = 0.114 if ar_norm == "1:1" else (0.184 if ar_norm == "4:3" else (0.236 if ar_norm == "16:9" else 0.066))
-    script_bottom_pct = 0.165 if ar_norm == "1:1" else (0.235 if ar_norm == "4:3" else (0.287 if ar_norm == "16:9" else 0.119))
-
-    # Bottom-left Speaker Name Pill (hidden on bottom_fade gradient template)
+    # Speaker Name Pill (centered gold badge straddling bottom border for 1:1, 4:3, 16:9; bottom-left pill+script for 9:16/landscape)
     speaker_text = "" if template_id == "bottom_fade" else str(frame_config.get("speakerText") or "").strip().upper()
-    if speaker_text:
-        pill_font_px = max(14, int(round(8.5 * u)))
-        pill_font = _load_font(["Outfit.ttf", "Poppins.ttf", "arialbd.ttf"], pill_font_px)
-        pad_x = int(round(10 * u))
-        pad_y = int(round(3.5 * u))
-        bbox = draw_main.textbbox((0, 0), speaker_text, font=pill_font)
-        text_w = min(bbox[2] - bbox[0], int(canvas_w * 0.72) - pad_x * 2)
-        text_h = bbox[3] - bbox[1]
-        pill_w = text_w + pad_x * 2
-        pill_h = text_h + pad_y * 2 + int(round(2 * u))
-        pill_x = int(canvas_w * 0.05)
-        pill_y = int(canvas_h - canvas_h * speaker_bottom_pct - pill_h)
+    if ar_norm in lb_map:
+        if speaker_text:
+            _, b_raw = lb_map[ar_norm]
+            pill_label = f"- {speaker_text} -"
+            pill_font_px = max(16, int(round(9.5 * u)))
+            pill_font = _load_font(["Outfit.ttf", "Poppins.ttf", "arialbd.ttf"], pill_font_px)
+            pad_x = int(round(14 * u))
+            pad_y = int(round(4.5 * u))
+            bbox = draw_main.textbbox((0, 0), pill_label, font=pill_font)
+            text_w = min(bbox[2] - bbox[0], int(canvas_w * 0.8) - pad_x * 2)
+            text_h = bbox[3] - bbox[1]
+            pill_w = text_w + pad_x * 2
+            pill_h = text_h + pad_y * 2 + int(round(2 * u))
+            pill_x = (canvas_w - pill_w) // 2
+            pill_y = int(round(b_raw * sy)) - pill_h // 2
+            border_w = max(2, int(round(1.4 * u)))
+            draw_main.rounded_rectangle(
+                [pill_x, pill_y, pill_x + pill_w, pill_y + pill_h],
+                radius=pill_h // 2,
+                fill=_hex_to_rgba(theme["accent"], 1.0),
+                outline=_hex_to_rgba(theme["primaryDark"], 1.0),
+                width=border_w,
+            )
+            draw_main.text(
+                (pill_x + pad_x, pill_y + (pill_h - text_h) // 2 - bbox[1]),
+                pill_label,
+                font=pill_font,
+                fill=(15, 23, 42, 255),
+            )
+    else:
+        if speaker_text:
+            pill_font_px = max(14, int(round(8.5 * u)))
+            pill_font = _load_font(["Outfit.ttf", "Poppins.ttf", "arialbd.ttf"], pill_font_px)
+            pad_x = int(round(10 * u))
+            pad_y = int(round(3.5 * u))
+            bbox = draw_main.textbbox((0, 0), speaker_text, font=pill_font)
+            text_w = min(bbox[2] - bbox[0], int(canvas_w * 0.72) - pad_x * 2)
+            text_h = bbox[3] - bbox[1]
+            pill_w = text_w + pad_x * 2
+            pill_h = text_h + pad_y * 2 + int(round(2 * u))
+            pill_x = int(canvas_w * 0.05)
+            pill_y = int(canvas_h - canvas_h * 0.066 - pill_h)
 
-        border_w = max(2, int(round(1.4 * u)))
-        draw_main.rounded_rectangle(
-            [pill_x, pill_y, pill_x + pill_w, pill_y + pill_h],
-            radius=pill_h // 2,
-            fill=_hex_to_rgba(theme["primary"], 1.0),
-            outline=_hex_to_rgba(theme["accent"], 1.0),
-            width=border_w,
-        )
-        draw_main.text(
-            (pill_x + pad_x, pill_y + (pill_h - text_h) // 2 - bbox[1]),
-            speaker_text,
-            font=pill_font,
-            fill=_hex_to_rgba(theme["text"], 1.0),
-        )
+            border_w = max(2, int(round(1.4 * u)))
+            draw_main.rounded_rectangle(
+                [pill_x, pill_y, pill_x + pill_w, pill_y + pill_h],
+                radius=pill_h // 2,
+                fill=_hex_to_rgba(theme["primary"], 1.0),
+                outline=_hex_to_rgba(theme["accent"], 1.0),
+                width=border_w,
+            )
+            draw_main.text(
+                (pill_x + pad_x, pill_y + (pill_h - text_h) // 2 - bbox[1]),
+                speaker_text,
+                font=pill_font,
+                fill=_hex_to_rgba(theme["text"], 1.0),
+            )
 
-    # Bottom-left Script Label (hidden on bottom_fade gradient template)
-    script_label = "" if template_id == "bottom_fade" else str(frame_config.get("scriptLabel") or "").strip()
-    if script_label:
-        script_font_px = max(26, int(round(21 * u)))
-        script_font = _load_font(
-            ["Yellowtail.ttf", "Pacifico.ttf", "segoesc.ttf", "BRUSHSCI.TTF", "SCRIPTBL.TTF", "Outfit.ttf"],
-            script_font_px,
-        )
-        txt_box = draw_main.textbbox((0, 0), script_label, font=script_font)
-        tw = (txt_box[2] - txt_box[0]) + 40
-        th = (txt_box[3] - txt_box[1]) + 40
-        s_img = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
-        s_draw = ImageDraw.Draw(s_img)
-        # Subtle dark drop shadow
-        s_draw.text((22 - txt_box[0], 22 - txt_box[1]), script_label, font=script_font, fill=(0, 0, 0, 150))
-        s_draw.text((20 - txt_box[0], 20 - txt_box[1]), script_label, font=script_font, fill=_hex_to_rgba(theme["scriptColor"], 1.0))
-        s_rot = s_img.rotate(3, expand=True, resample=Image.BICUBIC)
-        paste_x = int(canvas_w * 0.058)
-        paste_y = int(canvas_h - canvas_h * script_bottom_pct - s_rot.height + 24)
-        img.alpha_composite(s_rot, (max(0, paste_x), max(0, paste_y)))
+        # Bottom-left Script Label (hidden on bottom_fade gradient template)
+        script_label = "" if template_id == "bottom_fade" else str(frame_config.get("scriptLabel") or "").strip()
+        if script_label:
+            script_font_px = max(26, int(round(21 * u)))
+            script_font = _load_font(
+                ["Yellowtail.ttf", "Pacifico.ttf", "segoesc.ttf", "BRUSHSCI.TTF", "SCRIPTBL.TTF", "Outfit.ttf"],
+                script_font_px,
+            )
+            txt_box = draw_main.textbbox((0, 0), script_label, font=script_font)
+            tw = (txt_box[2] - txt_box[0]) + 40
+            th = (txt_box[3] - txt_box[1]) + 40
+            s_img = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
+            s_draw = ImageDraw.Draw(s_img)
+            # Subtle dark drop shadow
+            s_draw.text((22 - txt_box[0], 22 - txt_box[1]), script_label, font=script_font, fill=(0, 0, 0, 150))
+            s_draw.text((20 - txt_box[0], 20 - txt_box[1]), script_label, font=script_font, fill=_hex_to_rgba(theme["scriptColor"], 1.0))
+            s_rot = s_img.rotate(3, expand=True, resample=Image.BICUBIC)
+            paste_x = int(canvas_w * 0.058)
+            paste_y = int(canvas_h - canvas_h * 0.119 - s_rot.height + 24)
+            img.alpha_composite(s_rot, (max(0, paste_x), max(0, paste_y)))
 
     # Bottom-center uploaded logo image
     logo_data = str(frame_config.get("bottomCenterImageUrl") or "").strip()

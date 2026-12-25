@@ -224,8 +224,79 @@ function drawFrameTemplateOnCanvas(
   const sy = canvasHeight / 1920;
   const u = canvasWidth / 270; // matches FrameTemplateOverlay base scale
 
+  const arNorm = (aspectRatio || '9:16').toLowerCase();
+  const lbBounds =
+    arNorm === '1:1'
+      ? { top: 420, bottom: 1500 }
+      : arNorm === '4:3'
+        ? { top: 555, bottom: 1365 }
+        : arNorm === '16:9'
+          ? { top: 656, bottom: 1264 }
+          : null;
+  const barStroke = theme.id === 'bottom_fade' ? 'rgba(255,255,255,0.65)' : theme.accent;
+
   ctx.save();
-  if (frameConfig.templateId === 'bottom_fade') {
+  if (lbBounds) {
+    // Rounded Card Studio Frame with Geometric 8-Point Star Pattern for 1:1, 4:3, 16:9 letterbox
+    const { top: t, bottom: b } = lbBounds;
+    const insetX = 32;
+    const winW = 1080 - insetX * 2;
+    const winH = b - t;
+    const rad = 46;
+    const bgTop = theme.id === 'bottom_fade' ? '#070a10' : theme.primary;
+    const bgBot = theme.id === 'bottom_fade' ? '#020408' : theme.primaryDark;
+    const patColor = theme.id === 'warm_cream' ? 'rgba(140, 69, 32, 0.11)' : 'rgba(255, 255, 255, 0.06)';
+
+    // Draw outer frame onto offscreen canvas and punch out rounded video window
+    const off = document.createElement('canvas');
+    off.width = canvasWidth;
+    off.height = canvasHeight;
+    const octx = off.getContext('2d');
+    if (octx) {
+      octx.scale(sx, sy);
+      const grad = octx.createLinearGradient(0, 0, 0, 1920);
+      grad.addColorStop(0, bgTop);
+      grad.addColorStop(0.5, bgBot);
+      grad.addColorStop(1, bgTop);
+      octx.fillStyle = grad;
+      octx.fillRect(0, 0, 1080, 1920);
+
+      // Subtle Islamic 8-point star geometric pattern
+      octx.strokeStyle = patColor;
+      octx.lineWidth = 1.4;
+      for (let py = 0; py < 1920; py += 120) {
+        for (let px = 0; px < 1080; px += 120) {
+          octx.strokeRect(px + 28, py + 28, 64, 64);
+          octx.save();
+          octx.translate(px + 60, py + 60);
+          octx.rotate(Math.PI / 4);
+          octx.strokeRect(-32, -32, 64, 64);
+          octx.restore();
+          octx.beginPath();
+          octx.arc(px + 60, py + 60, 46, 0, Math.PI * 2);
+          octx.stroke();
+        }
+      }
+
+      // Punch out transparent rounded video window
+      octx.globalCompositeOperation = 'destination-out';
+      drawRoundedRectPath(octx, insetX, t, winW, winH, rad);
+      octx.fillStyle = '#000';
+      octx.fill();
+
+      // Draw masked studio background onto main canvas
+      ctx.drawImage(off, 0, 0);
+    }
+
+    // Crisp rounded accent border hugging the video card
+    ctx.save();
+    ctx.scale(sx, sy);
+    drawRoundedRectPath(ctx, insetX, t, winW, winH, rad);
+    ctx.strokeStyle = barStroke;
+    ctx.lineWidth = 5.5;
+    ctx.stroke();
+    ctx.restore();
+  } else if (frameConfig.templateId === 'bottom_fade') {
     // Smooth vertical black gradient fade rising from the bottom to 50% height
     const grad = ctx.createLinearGradient(0, canvasHeight, 0, canvasHeight * 0.5);
     grad.addColorStop(0.0, 'rgba(0,0,0,0.96)');
@@ -260,95 +331,7 @@ function drawFrameTemplateOnCanvas(
     ctx.restore();
   }
 
-  // Aspect-Ratio-Aware Pro Bezel Frame for 1:1, 4:3, 16:9 letterbox & 16:9_landscape
-  const arNorm = (aspectRatio || '9:16').toLowerCase();
-  const barStroke = theme.id === 'bottom_fade' ? 'rgba(255,255,255,0.45)' : theme.accent;
-  const lbBounds =
-    arNorm === '1:1'
-      ? { top: 420, bottom: 1500 }
-      : arNorm === '4:3'
-        ? { top: 555, bottom: 1365 }
-        : arNorm === '16:9'
-          ? { top: 656, bottom: 1264 }
-          : null;
-
-  if (lbBounds) {
-    ctx.save();
-    ctx.scale(sx, sy);
-    const { top: t, bottom: b } = lbBounds;
-    const gridBg = theme.id === 'bottom_fade' ? '#070a10' : theme.primaryDark;
-    const gridLine =
-      theme.id === 'warm_cream'
-        ? 'rgba(140, 69, 32, 0.14)'
-        : theme.id === 'bottom_fade'
-          ? 'rgba(255, 255, 255, 0.08)'
-          : 'rgba(255, 255, 255, 0.09)';
-    const cornerLen = 78;
-    const padX = 28;
-    const padY = 18;
-
-    // Full Top & Bottom Minimalist Grid Zones (video window stays completely clear)
-    ctx.globalAlpha = 0.96;
-    ctx.fillStyle = gridBg;
-    ctx.fillRect(0, 0, 1080, t);
-    ctx.fillRect(0, b, 1080, 1920 - b);
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = gridLine;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    for (let x = 0; x <= 1080; x += 60) {
-      ctx.moveTo(x, 0); ctx.lineTo(x, t);
-      ctx.moveTo(x, b); ctx.lineTo(x, 1920);
-    }
-    for (let y = 0; y <= t; y += 60) {
-      ctx.moveTo(0, y); ctx.lineTo(1080, y);
-    }
-    for (let y = b; y <= 1920; y += 60) {
-      ctx.moveTo(0, y); ctx.lineTo(1080, y);
-    }
-    ctx.stroke();
-
-    ctx.strokeStyle = barStroke;
-    ctx.globalAlpha = 0.72;
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(14, t, 1052, b - t);
-
-    ctx.globalAlpha = 0.92;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(0, t);
-    ctx.lineTo(1080, t);
-    ctx.moveTo(0, b);
-    ctx.lineTo(1080, b);
-    ctx.stroke();
-
-    ctx.globalAlpha = 0.32;
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(0, t - 8);
-    ctx.lineTo(1080, t - 8);
-    ctx.moveTo(0, b + 8);
-    ctx.lineTo(1080, b + 8);
-    ctx.stroke();
-
-    ctx.globalAlpha = 0.9;
-    ctx.fillStyle = barStroke;
-    drawRoundedRectPath(ctx, 440, t - 3, 200, 6, 3);
-    ctx.fill();
-    drawRoundedRectPath(ctx, 440, b - 3, 200, 6, 3);
-    ctx.fill();
-
-    ctx.globalAlpha = 0.95;
-    ctx.lineWidth = 5;
-    ctx.lineCap = 'square';
-    ctx.beginPath();
-    ctx.moveTo(padX, t + padY + cornerLen); ctx.lineTo(padX, t + padY); ctx.lineTo(padX + cornerLen, t + padY);
-    ctx.moveTo(1080 - padX - cornerLen, t + padY); ctx.lineTo(1080 - padX, t + padY); ctx.lineTo(1080 - padX, t + padY + cornerLen);
-    ctx.moveTo(padX, b - padY - cornerLen); ctx.lineTo(padX, b - padY); ctx.lineTo(padX + cornerLen, b - padY);
-    ctx.moveTo(1080 - padX - cornerLen, b - padY); ctx.lineTo(1080 - padX, b - padY); ctx.lineTo(1080 - padX, b - padY - cornerLen);
-    ctx.stroke();
-    ctx.restore();
-  } else if (arNorm === '16:9_landscape') {
+  if (arNorm === '16:9_landscape') {
     ctx.save();
     ctx.scale(canvasWidth / 1920, canvasHeight / 1080);
     const m = 34;
@@ -402,62 +385,93 @@ function drawFrameTemplateOnCanvas(
     ctx.restore();
   }
 
-  // Bottom-left Speaker Name Pill (snapped right below video card for 1:1, 4:3, 16:9)
-  const speakerBottomPct =
-    arNorm === '1:1' ? 0.114 : arNorm === '4:3' ? 0.184 : arNorm === '16:9' ? 0.236 : 0.066;
-  const scriptBottomPct =
-    arNorm === '1:1' ? 0.165 : arNorm === '4:3' ? 0.235 : arNorm === '16:9' ? 0.287 : 0.119;
-  const speakerBottomPx = canvasHeight * speakerBottomPct;
-  if (frameConfig.templateId !== 'bottom_fade' && frameConfig.speakerText.trim()) {
-    const pillFontPx = Math.round(8.5 * u);
-    const pillText = frameConfig.speakerText.trim().toUpperCase();
-    ctx.save();
-    ctx.font = `700 ${pillFontPx}px Outfit, Poppins, sans-serif`;
-    const maxPillW = canvasWidth * 0.72;
-    const padX = 10 * u;
-    const padY = 3.5 * u;
-    const textW = Math.min(ctx.measureText(pillText).width, maxPillW - padX * 2);
-    const pillW = textW + padX * 2;
-    const pillH = pillFontPx + padY * 2;
-    const pillX = canvasWidth * 0.05;
-    const pillY = canvasHeight - speakerBottomPx - pillH;
+  // Speaker Name Pill (centered gold badge straddling bottom border for 1:1, 4:3, 16:9; bottom-left pill+script for 9:16/landscape)
+  if (lbBounds) {
+    if (frameConfig.templateId !== 'bottom_fade' && frameConfig.speakerText.trim()) {
+      const pillFontPx = Math.round(9.5 * u);
+      const pillText = `- ${frameConfig.speakerText.trim().toUpperCase()} -`;
+      ctx.save();
+      ctx.font = `800 ${pillFontPx}px Outfit, Poppins, sans-serif`;
+      const padX = 14 * u;
+      const padY = 4.5 * u;
+      const maxPillW = canvasWidth * 0.8;
+      const textW = Math.min(ctx.measureText(pillText).width, maxPillW - padX * 2);
+      const pillW = textW + padX * 2;
+      const pillH = pillFontPx + padY * 2;
+      const pillX = (canvasWidth - pillW) / 2;
+      const pillY = lbBounds.bottom * sy - pillH / 2;
 
-    ctx.shadowColor = 'rgba(0,0,0,0.45)';
-    ctx.shadowBlur = 10 * u * 0.5;
-    ctx.shadowOffsetY = 3 * u * 0.4;
-    drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, pillH / 2);
-    ctx.fillStyle = theme.primary;
-    ctx.fill();
+      ctx.shadowColor = 'rgba(0,0,0,0.45)';
+      ctx.shadowBlur = 14 * u * 0.5;
+      ctx.shadowOffsetY = 4 * u * 0.4;
+      drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, pillH / 2);
+      ctx.fillStyle = theme.accent;
+      ctx.fill();
 
-    ctx.shadowColor = 'transparent';
-    ctx.lineWidth = Math.max(2, 1.4 * u);
-    ctx.strokeStyle = theme.accent;
-    ctx.stroke();
+      ctx.shadowColor = 'transparent';
+      ctx.lineWidth = Math.max(2, 1.4 * u);
+      ctx.strokeStyle = theme.primaryDark;
+      ctx.stroke();
 
-    ctx.fillStyle = theme.text;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(pillText, pillX + padX, pillY + pillH / 2 + 1, maxPillW - padX * 2);
-    ctx.restore();
-  }
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pillText, canvasWidth / 2, pillY + pillH / 2 + 1, maxPillW - padX * 2);
+      ctx.restore();
+    }
+  } else {
+    const speakerBottomPx = canvasHeight * 0.066;
+    if (frameConfig.templateId !== 'bottom_fade' && frameConfig.speakerText.trim()) {
+      const pillFontPx = Math.round(8.5 * u);
+      const pillText = frameConfig.speakerText.trim().toUpperCase();
+      ctx.save();
+      ctx.font = `700 ${pillFontPx}px Outfit, Poppins, sans-serif`;
+      const maxPillW = canvasWidth * 0.72;
+      const padX = 10 * u;
+      const padY = 3.5 * u;
+      const textW = Math.min(ctx.measureText(pillText).width, maxPillW - padX * 2);
+      const pillW = textW + padX * 2;
+      const pillH = pillFontPx + padY * 2;
+      const pillX = canvasWidth * 0.05;
+      const pillY = canvasHeight - speakerBottomPx - pillH;
 
-  // Bottom-left Brush Script Accent Label (hidden on bottom_fade gradient template)
-  if (frameConfig.templateId !== 'bottom_fade' && frameConfig.scriptLabel.trim()) {
-    const scriptFontPx = Math.round(21 * u);
-    ctx.save();
-    const x = canvasWidth * 0.06;
-    const y = canvasHeight - canvasHeight * scriptBottomPct;
-    ctx.translate(x, y);
-    ctx.rotate((-3 * Math.PI) / 180);
-    ctx.font = `400 ${scriptFontPx}px Yellowtail, Pacifico, cursive`;
-    ctx.fillStyle = theme.scriptColor;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'bottom';
-    ctx.shadowColor = 'rgba(0,0,0,0.55)';
-    ctx.shadowBlur = 8 * u * 0.5;
-    ctx.shadowOffsetY = 2 * u * 0.4;
-    ctx.fillText(frameConfig.scriptLabel.trim(), 0, 0);
-    ctx.restore();
+      ctx.shadowColor = 'rgba(0,0,0,0.45)';
+      ctx.shadowBlur = 10 * u * 0.5;
+      ctx.shadowOffsetY = 3 * u * 0.4;
+      drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, pillH / 2);
+      ctx.fillStyle = theme.primary;
+      ctx.fill();
+
+      ctx.shadowColor = 'transparent';
+      ctx.lineWidth = Math.max(2, 1.4 * u);
+      ctx.strokeStyle = theme.accent;
+      ctx.stroke();
+
+      ctx.fillStyle = theme.text;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pillText, pillX + padX, pillY + pillH / 2 + 1, maxPillW - padX * 2);
+      ctx.restore();
+    }
+
+    // Bottom-left Brush Script Accent Label (hidden on bottom_fade gradient template)
+    if (frameConfig.templateId !== 'bottom_fade' && frameConfig.scriptLabel.trim()) {
+      const scriptFontPx = Math.round(21 * u);
+      ctx.save();
+      const x = canvasWidth * 0.06;
+      const y = canvasHeight - canvasHeight * 0.119;
+      ctx.translate(x, y);
+      ctx.rotate((-3 * Math.PI) / 180);
+      ctx.font = `400 ${scriptFontPx}px Yellowtail, Pacifico, cursive`;
+      ctx.fillStyle = theme.scriptColor;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.shadowColor = 'rgba(0,0,0,0.55)';
+      ctx.shadowBlur = 8 * u * 0.5;
+      ctx.shadowOffsetY = 2 * u * 0.4;
+      ctx.fillText(frameConfig.scriptLabel.trim(), 0, 0);
+      ctx.restore();
+    }
   }
 
   // Bottom-center uploaded logo image

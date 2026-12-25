@@ -204,84 +204,87 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
         ['--fto-script-color' as string]: theme.scriptColor,
       }}
     >
-      {/* Bottom Black Gradient OR Slim Top & Lowered Bottom Curved Ribbon Waves */}
-      {config.templateId === 'bottom_fade' ? (
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            pointerEvents: 'none',
-            background:
-              'linear-gradient(to top, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.88) 14%, rgba(0,0,0,0.55) 28%, rgba(0,0,0,0.18) 40%, rgba(0,0,0,0) 50%)',
-          }}
-        />
-      ) : (
-        <svg
-          className="fto-svg"
-          viewBox="0 0 1080 1920"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          {/* Top Accent Sweep (lowered slightly for top-right animated logo) */}
-          <path
-            d="M 0,0 L 1080,0 L 1080,165 Q 680,45 0,92 Z"
-            fill={theme.accent}
-            opacity="0.92"
+      {/* Bottom Black Gradient OR Slim Top & Lowered Bottom Curved Ribbon Waves (9:16 & 16:9_landscape only; letterbox uses full rounded-card frame below) */}
+      {!getLetterboxBounds(aspectRatio) && (
+        config.templateId === 'bottom_fade' ? (
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              pointerEvents: 'none',
+              background:
+                'linear-gradient(to top, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.88) 14%, rgba(0,0,0,0.55) 28%, rgba(0,0,0,0.18) 40%, rgba(0,0,0,0) 50%)',
+            }}
           />
-          <path
-            d="M 0,0 L 1080,0 L 1080,132 Q 640,22 0,58 Z"
-            fill={theme.accentDark}
-            opacity="0.55"
-          />
-          {/* Top-Right Deep Ribbon Corner */}
-          <path
-            d="M 420,0 L 1080,0 L 1080,255 Q 820,125 420,0 Z"
-            fill={theme.primary}
-          />
+        ) : (
+          <svg
+            className="fto-svg"
+            viewBox="0 0 1080 1920"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            {/* Top Accent Sweep (lowered slightly for top-right animated logo) */}
+            <path
+              d="M 0,0 L 1080,0 L 1080,165 Q 680,45 0,92 Z"
+              fill={theme.accent}
+              opacity="0.92"
+            />
+            <path
+              d="M 0,0 L 1080,0 L 1080,132 Q 640,22 0,58 Z"
+              fill={theme.accentDark}
+              opacity="0.55"
+            />
+            {/* Top-Right Deep Ribbon Corner */}
+            <path
+              d="M 420,0 L 1080,0 L 1080,255 Q 820,125 420,0 Z"
+              fill={theme.primary}
+            />
 
-          {/* Lowered & Slimmer Bottom Ribbon Sweep */}
-          <path
-            d="M 0,1688 Q 520,1800 1080,1706 L 1080,1920 L 0,1920 Z"
-            fill={theme.accentDark}
-            opacity="0.95"
-          />
-          <path
-            d="M 0,1712 Q 520,1828 1080,1732 L 1080,1920 L 0,1920 Z"
-            fill={theme.accent}
-          />
-          {/* Bottom Deep Primary Curve */}
-          <path
-            d="M 0,1752 Q 540,1858 1080,1770 L 1080,1920 L 0,1920 Z"
-            fill={theme.primary}
-          />
-          <path
-            d="M 0,1805 Q 540,1892 1080,1818 L 1080,1920 L 0,1920 Z"
-            fill={theme.primaryDark}
-            opacity="0.6"
-          />
-        </svg>
+            {/* Lowered & Slimmer Bottom Ribbon Sweep */}
+            <path
+              d="M 0,1688 Q 520,1800 1080,1706 L 1080,1920 L 0,1920 Z"
+              fill={theme.accentDark}
+              opacity="0.95"
+            />
+            <path
+              d="M 0,1712 Q 520,1828 1080,1732 L 1080,1920 L 0,1920 Z"
+              fill={theme.accent}
+            />
+            {/* Bottom Deep Primary Curve */}
+            <path
+              d="M 0,1752 Q 540,1858 1080,1770 L 1080,1920 L 0,1920 Z"
+              fill={theme.primary}
+            />
+            <path
+              d="M 0,1805 Q 540,1892 1080,1818 L 1080,1920 L 0,1920 Z"
+              fill={theme.primaryDark}
+              opacity="0.6"
+            />
+          </svg>
+        )
       )}
 
-      {/* Aspect-Ratio-Aware Pro Bezel Frame for 1:1, 4:3, 16:9 Letterbox & 16:9 Landscape */}
+      {/* Rounded Card Studio Frame with Geometric Pattern for 1:1, 4:3, 16:9 Letterbox & 16:9 Landscape */}
       {(() => {
         const bounds = getLetterboxBounds(aspectRatio);
         if (bounds) {
           const t = bounds.top;
           const b = bounds.bottom;
-          const barStroke = theme.id === 'bottom_fade' ? 'rgba(255,255,255,0.45)' : theme.accent;
-          const gridBg = theme.id === 'bottom_fade' ? '#070a10' : theme.primaryDark;
-          const gridLineColor =
+          const insetX = 32;
+          const winW = 1080 - insetX * 2;
+          const winH = b - t;
+          const rad = 46;
+          const barStroke = theme.id === 'bottom_fade' ? 'rgba(255,255,255,0.65)' : theme.accent;
+          const bgTop = theme.id === 'bottom_fade' ? '#070a10' : theme.primary;
+          const bgBot = theme.id === 'bottom_fade' ? '#020408' : theme.primaryDark;
+          const patColor =
             theme.id === 'warm_cream'
-              ? 'rgba(140, 69, 32, 0.14)'
-              : theme.id === 'bottom_fade'
-                ? 'rgba(255, 255, 255, 0.08)'
-                : 'rgba(255, 255, 255, 0.09)';
-          const patternId = `fto-grid-${theme.id}-${aspectRatio}`;
-          const cornerLen = 78;
-          const padX = 28;
-          const padY = 18;
-          const thick = 5;
+              ? 'rgba(140, 69, 32, 0.11)'
+              : 'rgba(255, 255, 255, 0.06)';
+          const gradId = `fto-lb-grad-${theme.id}-${aspectRatio}`;
+          const patId = `fto-lb-geo-${theme.id}-${aspectRatio}`;
+          const maskId = `fto-lb-mask-${theme.id}-${aspectRatio}`;
           return (
             <svg
               className="fto-svg"
@@ -291,55 +294,43 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
               style={{ zIndex: 29 }}
             >
               <defs>
-                <pattern id={patternId} width="60" height="60" patternUnits="userSpaceOnUse">
-                  <path
-                    d="M 60 0 L 0 0 0 60"
-                    fill="none"
-                    stroke={gridLineColor}
-                    strokeWidth="1.5"
+                <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={bgTop} />
+                  <stop offset="50%" stopColor={bgBot} />
+                  <stop offset="100%" stopColor={bgTop} />
+                </linearGradient>
+                {/* Minimalist Islamic 8-point star geometric pattern */}
+                <pattern id={patId} width="120" height="120" patternUnits="userSpaceOnUse">
+                  <rect x="28" y="28" width="64" height="64" fill="none" stroke={patColor} strokeWidth="1.5" />
+                  <rect
+                    x="28" y="28" width="64" height="64"
+                    fill="none" stroke={patColor} strokeWidth="1.5"
+                    transform="rotate(45 60 60)"
                   />
+                  <circle cx="60" cy="60" r="46" fill="none" stroke={patColor} strokeWidth="1.2" />
                 </pattern>
+                {/* Mask cuts out the rounded video window so video shows cleanly inside */}
+                <mask id={maskId}>
+                  <rect x="0" y="0" width="1080" height="1920" fill="#ffffff" />
+                  <rect x={insetX} y={t} width={winW} height={winH} rx={rad} ry={rad} fill="#000000" />
+                </mask>
               </defs>
-              {/* Full Top & Bottom Minimalist Grid Zones (video window stays completely clear) */}
-              <rect x="0" y="0" width="1080" height={t} fill={gridBg} opacity="0.96" />
-              <rect x="0" y="0" width="1080" height={t} fill={`url(#${patternId})`} />
-              <rect x="0" y={b} width="1080" height={1920 - b} fill={gridBg} opacity="0.96" />
-              <rect x="0" y={b} width="1080" height={1920 - b} fill={`url(#${patternId})`} />
-              {/* Soft inner ambient glow framing the video window */}
+              {/* Full outer themed background + geometric pattern with rounded cutout */}
+              <g mask={`url(#${maskId})`}>
+                <rect x="0" y="0" width="1080" height="1920" fill={`url(#${gradId})`} />
+                <rect x="0" y="0" width="1080" height="1920" fill={`url(#${patId})`} />
+              </g>
+              {/* Clean rounded accent border hugging the video card */}
               <rect
-                x="14"
+                x={insetX}
                 y={t}
-                width="1052"
-                height={b - t}
+                width={winW}
+                height={winH}
+                rx={rad}
+                ry={rad}
                 fill="none"
                 stroke={barStroke}
-                strokeWidth="2.5"
-                opacity="0.72"
-              />
-              {/* Precision top & bottom hairline rules */}
-              <line x1="0" y1={t} x2="1080" y2={t} stroke={barStroke} strokeWidth="4" opacity="0.92" />
-              <line x1="0" y1={b} x2="1080" y2={b} stroke={barStroke} strokeWidth="4" opacity="0.92" />
-              <line x1="0" y1={t - 8} x2="1080" y2={t - 8} stroke={barStroke} strokeWidth="1.2" opacity="0.32" />
-              <line x1="0" y1={b + 8} x2="1080" y2={b + 8} stroke={barStroke} strokeWidth="1.2" opacity="0.32" />
-              {/* Center accent ticks */}
-              <rect x="440" y={t - 3} width="200" height="6" rx="3" fill={barStroke} opacity="0.9" />
-              <rect x="440" y={b - 3} width="200" height="6" rx="3" fill={barStroke} opacity="0.9" />
-              {/* Sleek corner L-brackets around the viewport */}
-              <path
-                d={`M ${padX},${t + padY + cornerLen} L ${padX},${t + padY} L ${padX + cornerLen},${t + padY}`}
-                fill="none" stroke={barStroke} strokeWidth={thick} strokeLinecap="square" opacity="0.95"
-              />
-              <path
-                d={`M ${1080 - padX - cornerLen},${t + padY} L ${1080 - padX},${t + padY} L ${1080 - padX},${t + padY + cornerLen}`}
-                fill="none" stroke={barStroke} strokeWidth={thick} strokeLinecap="square" opacity="0.95"
-              />
-              <path
-                d={`M ${padX},${b - padY - cornerLen} L ${padX},${b - padY} L ${padX + cornerLen},${b - padY}`}
-                fill="none" stroke={barStroke} strokeWidth={thick} strokeLinecap="square" opacity="0.95"
-              />
-              <path
-                d={`M ${1080 - padX - cornerLen},${b - padY} L ${1080 - padX},${b - padY} L ${1080 - padX},${b - padY - cornerLen}`}
-                fill="none" stroke={barStroke} strokeWidth={thick} strokeLinecap="square" opacity="0.95"
+                strokeWidth="5.5"
               />
             </svg>
           );
@@ -460,33 +451,43 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
         </div>
       )}
 
-      {/* Bottom-Left Brush Script Accent Label & Speaker Name Pill (snapped right below video card for 1:1, 4:3, 16:9) */}
+      {/* Speaker Name Pill (centered gold badge under rounded video card for 1:1/4:3/16:9; bottom-left pill+script for 9:16/landscape) */}
       {(() => {
-        const speakerBottomPct =
-          aspectRatio === '1:1'
-            ? 11.4
-            : aspectRatio === '4:3'
-              ? 18.4
-              : aspectRatio === '16:9'
-                ? 23.6
-                : 6.6;
-        const scriptBottomPct =
-          aspectRatio === '1:1'
-            ? 16.5
-            : aspectRatio === '4:3'
-              ? 23.5
-              : aspectRatio === '16:9'
-                ? 28.7
-                : 11.9;
+        const bounds = getLetterboxBounds(aspectRatio);
+        if (bounds) {
+          if (config.templateId === 'bottom_fade' || !config.speakerText.trim()) return null;
+          const topPct = (bounds.bottom / 1920) * 100;
+          return (
+            <div
+              className="fto-speaker-pill"
+              style={{
+                left: '50%',
+                bottom: 'auto',
+                top: `${topPct}%`,
+                transform: 'translate(-50%, -50%)',
+                background: theme.accent,
+                color: '#0f172a',
+                border: `calc(var(--fto-scale, 1) * 1.4px) solid ${theme.primaryDark}`,
+                padding: `calc(var(--fto-scale, 1) * 4.5px) calc(var(--fto-scale, 1) * 14px)`,
+                fontSize: `calc(var(--fto-scale, 1) * 9.5px)`,
+                fontWeight: 800,
+                boxShadow: '0 6px 18px rgba(0, 0, 0, 0.45)',
+                zIndex: 33,
+              }}
+            >
+              - {config.speakerText.trim()} -
+            </div>
+          );
+        }
         return (
           <>
             {config.templateId !== 'bottom_fade' && config.scriptLabel.trim() && (
-              <div className="fto-script-label" style={{ bottom: `${scriptBottomPct}%` }}>
+              <div className="fto-script-label" style={{ bottom: '11.9%' }}>
                 {config.scriptLabel}
               </div>
             )}
             {config.templateId !== 'bottom_fade' && config.speakerText.trim() && (
-              <div className="fto-speaker-pill" style={{ bottom: `${speakerBottomPct}%` }}>
+              <div className="fto-speaker-pill" style={{ bottom: '6.6%' }}>
                 {config.speakerText}
               </div>
             )}
