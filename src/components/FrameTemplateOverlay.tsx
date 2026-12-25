@@ -460,15 +460,39 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
         </div>
       )}
 
-      {/* Bottom-Left Brush Script Accent Label (hidden on bottom_fade gradient template) */}
-      {config.templateId !== 'bottom_fade' && config.scriptLabel.trim() && (
-        <div className="fto-script-label">{config.scriptLabel}</div>
-      )}
-
-      {/* Bottom-Left Speaker Name Pill (hidden on bottom_fade gradient template) */}
-      {config.templateId !== 'bottom_fade' && config.speakerText.trim() && (
-        <div className="fto-speaker-pill">{config.speakerText}</div>
-      )}
+      {/* Bottom-Left Brush Script Accent Label & Speaker Name Pill (snapped right below video card for 1:1, 4:3, 16:9) */}
+      {(() => {
+        const speakerBottomPct =
+          aspectRatio === '1:1'
+            ? 11.4
+            : aspectRatio === '4:3'
+              ? 18.4
+              : aspectRatio === '16:9'
+                ? 23.6
+                : 6.6;
+        const scriptBottomPct =
+          aspectRatio === '1:1'
+            ? 16.5
+            : aspectRatio === '4:3'
+              ? 23.5
+              : aspectRatio === '16:9'
+                ? 28.7
+                : 11.9;
+        return (
+          <>
+            {config.templateId !== 'bottom_fade' && config.scriptLabel.trim() && (
+              <div className="fto-script-label" style={{ bottom: `${scriptBottomPct}%` }}>
+                {config.scriptLabel}
+              </div>
+            )}
+            {config.templateId !== 'bottom_fade' && config.speakerText.trim() && (
+              <div className="fto-speaker-pill" style={{ bottom: `${speakerBottomPct}%` }}>
+                {config.speakerText}
+              </div>
+            )}
+          </>
+        );
+      })()}
 
       {/* Bottom-Center Uploaded Logo / Image */}
       {config.bottomCenterImageUrl && (

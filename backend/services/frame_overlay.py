@@ -321,6 +321,10 @@ def render_frame_overlay_png(
         img = Image.alpha_composite(img, wm_layer)
         draw_main = ImageDraw.Draw(img)
 
+    # Snap speaker pill & script label right below the video card for 1:1, 4:3, 16:9 letterbox
+    speaker_bottom_pct = 0.114 if ar_norm == "1:1" else (0.184 if ar_norm == "4:3" else (0.236 if ar_norm == "16:9" else 0.066))
+    script_bottom_pct = 0.165 if ar_norm == "1:1" else (0.235 if ar_norm == "4:3" else (0.287 if ar_norm == "16:9" else 0.119))
+
     # Bottom-left Speaker Name Pill (hidden on bottom_fade gradient template)
     speaker_text = "" if template_id == "bottom_fade" else str(frame_config.get("speakerText") or "").strip().upper()
     if speaker_text:
@@ -334,7 +338,7 @@ def render_frame_overlay_png(
         pill_w = text_w + pad_x * 2
         pill_h = text_h + pad_y * 2 + int(round(2 * u))
         pill_x = int(canvas_w * 0.05)
-        pill_y = int(canvas_h - canvas_h * 0.066 - pill_h)
+        pill_y = int(canvas_h - canvas_h * speaker_bottom_pct - pill_h)
 
         border_w = max(2, int(round(1.4 * u)))
         draw_main.rounded_rectangle(
@@ -369,7 +373,7 @@ def render_frame_overlay_png(
         s_draw.text((20 - txt_box[0], 20 - txt_box[1]), script_label, font=script_font, fill=_hex_to_rgba(theme["scriptColor"], 1.0))
         s_rot = s_img.rotate(3, expand=True, resample=Image.BICUBIC)
         paste_x = int(canvas_w * 0.058)
-        paste_y = int(canvas_h - canvas_h * 0.119 - s_rot.height + 24)
+        paste_y = int(canvas_h - canvas_h * script_bottom_pct - s_rot.height + 24)
         img.alpha_composite(s_rot, (max(0, paste_x), max(0, paste_y)))
 
     # Bottom-center uploaded logo image

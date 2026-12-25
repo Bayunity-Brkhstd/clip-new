@@ -402,8 +402,12 @@ function drawFrameTemplateOnCanvas(
     ctx.restore();
   }
 
-  // Bottom-left Speaker Name Pill (hidden on bottom_fade gradient template)
-  const speakerBottomPx = canvasHeight * 0.066;
+  // Bottom-left Speaker Name Pill (snapped right below video card for 1:1, 4:3, 16:9)
+  const speakerBottomPct =
+    arNorm === '1:1' ? 0.114 : arNorm === '4:3' ? 0.184 : arNorm === '16:9' ? 0.236 : 0.066;
+  const scriptBottomPct =
+    arNorm === '1:1' ? 0.165 : arNorm === '4:3' ? 0.235 : arNorm === '16:9' ? 0.287 : 0.119;
+  const speakerBottomPx = canvasHeight * speakerBottomPct;
   if (frameConfig.templateId !== 'bottom_fade' && frameConfig.speakerText.trim()) {
     const pillFontPx = Math.round(8.5 * u);
     const pillText = frameConfig.speakerText.trim().toUpperCase();
@@ -442,7 +446,7 @@ function drawFrameTemplateOnCanvas(
     const scriptFontPx = Math.round(21 * u);
     ctx.save();
     const x = canvasWidth * 0.06;
-    const y = canvasHeight - canvasHeight * 0.119;
+    const y = canvasHeight - canvasHeight * scriptBottomPct;
     ctx.translate(x, y);
     ctx.rotate((-3 * Math.PI) / 180);
     ctx.font = `400 ${scriptFontPx}px Yellowtail, Pacifico, cursive`;
