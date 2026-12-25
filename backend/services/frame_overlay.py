@@ -119,6 +119,7 @@ def render_frame_overlay_png(
     output_png_path: str,
     canvas_w: int = 1080,
     canvas_h: int = 1920,
+    aspect_ratio: str = "9:16",
 ) -> Optional[str]:
     """
     Renders a transparent PNG overlay containing the Creator / Quote Frame Template:
@@ -207,6 +208,64 @@ def render_frame_overlay_png(
         draw_poly(bot_primary_dark, theme["primaryDark"], 0.6)
 
     draw_main = ImageDraw.Draw(img)
+
+    # Aspect-Ratio-Aware Pro Bezel Frame for 1:1, 4:3, 16:9 letterbox & 16:9_landscape
+    ar_norm = (aspect_ratio or "9:16").strip().lower()
+    bar_hex = "#ffffff" if template_id == "bottom_fade" else theme["accent"]
+    lb_map = {
+        "1:1": (420, 1500),
+        "4:3": (555, 1365),
+        "16:9": (656, 1264),
+    }
+    if ar_norm in lb_map:
+        t_raw, b_raw = lb_map[ar_norm]
+        t_y = int(round(t_raw * sy))
+        b_y = int(round(b_raw * sy))
+        bezel = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(bezel)
+        c_main = _hex_to_rgba(bar_hex, 0.92 if template_id != "bottom_fade" else 0.45)
+        c_soft = _hex_to_rgba(bar_hex, 0.32 if template_id != "bottom_fade" else 0.20)
+        c_box = _hex_to_rgba(bar_hex, 0.72 if template_id != "bottom_fade" else 0.38)
+        # Viewport border
+        bd.rectangle([int(14 * sx), t_y, int(1066 * sx), b_y], outline=c_box, width=max(2, int(round(2.5 * sx))))
+        # Hairline horizontal bars
+        bd.line([(0, t_y), (canvas_w, t_y)], fill=c_main, width=max(2, int(round(4 * sy))))
+        bd.line([(0, b_y), (canvas_w, b_y)], fill=c_main, width=max(2, int(round(4 * sy))))
+        bd.line([(0, t_y - int(8 * sy)), (canvas_w, t_y - int(8 * sy))], fill=c_soft, width=max(1, int(round(1.2 * sy))))
+        bd.line([(0, b_y + int(8 * sy)), (canvas_w, b_y + int(8 * sy))], fill=c_soft, width=max(1, int(round(1.2 * sy))))
+        # Center accent ticks
+        bd.rounded_rectangle([int(440 * sx), t_y - int(3 * sy), int(640 * sx), t_y + int(3 * sy)], radius=3, fill=c_main)
+        bd.rounded_rectangle([int(440 * sx), b_y - int(3 * sy), int(640 * sx), b_y + int(3 * sy)], radius=3, fill=c_main)
+        # Corner L-brackets
+        pad_x = int(round(28 * sx))
+        pad_y = int(round(18 * sy))
+        clen = int(round(78 * sx))
+        lw = max(3, int(round(5 * sx)))
+        bd.line([(pad_x, t_y + pad_y + clen), (pad_x, t_y + pad_y), (pad_x + clen, t_y + pad_y)], fill=c_main, width=lw)
+        bd.line([(canvas_w - pad_x - clen, t_y + pad_y), (canvas_w - pad_x, t_y + pad_y), (canvas_w - pad_x, t_y + pad_y + clen)], fill=c_main, width=lw)
+        bd.line([(pad_x, b_y - pad_y - clen), (pad_x, b_y - pad_y), (pad_x + clen, b_y - pad_y)], fill=c_main, width=lw)
+        bd.line([(canvas_w - pad_x - clen, b_y - pad_y), (canvas_w - pad_x, b_y - pad_y), (canvas_w - pad_x, b_y - pad_y - clen)], fill=c_main, width=lw)
+        img = Image.alpha_composite(img, bezel)
+        draw_main = ImageDraw.Draw(img)
+    elif ar_norm == "16:9_landscape":
+        bezel = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(bezel)
+        c_box = _hex_to_rgba(bar_hex, 0.48 if template_id != "bottom_fade" else 0.30)
+        c_main = _hex_to_rgba(bar_hex, 0.92 if template_id != "bottom_fade" else 0.45)
+        mx = int(round(34 * (canvas_w / 1920.0)))
+        my = int(round(34 * (canvas_h / 1080.0)))
+        clen = int(round(76 * (canvas_w / 1920.0)))
+        lw = max(3, int(round(5 * (canvas_w / 1920.0))))
+        bd.rounded_rectangle(
+            [int(20 * (canvas_w / 1920.0)), int(20 * (canvas_h / 1080.0)), canvas_w - int(20 * (canvas_w / 1920.0)), canvas_h - int(20 * (canvas_h / 1080.0))],
+            radius=10, outline=c_box, width=max(2, int(round(2.5 * (canvas_w / 1920.0)))),
+        )
+        bd.line([(mx, my + clen), (mx, my), (mx + clen, my)], fill=c_main, width=lw)
+        bd.line([(canvas_w - mx - clen, my), (canvas_w - mx, my), (canvas_w - mx, my + clen)], fill=c_main, width=lw)
+        bd.line([(mx, canvas_h - my - clen), (mx, canvas_h - my), (mx + clen, canvas_h - my)], fill=c_main, width=lw)
+        bd.line([(canvas_w - mx - clen, canvas_h - my), (canvas_w - mx, canvas_h - my), (canvas_w - mx, canvas_h - my - clen)], fill=c_main, width=lw)
+        img = Image.alpha_composite(img, bezel)
+        draw_main = ImageDraw.Draw(img)
 
     # Optional middle watermark pill ("PROPERTY OF | ...")
     show_wm = bool(frame_config.get("showWatermarkPill"))

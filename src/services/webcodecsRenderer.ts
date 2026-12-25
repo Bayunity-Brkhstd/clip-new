@@ -211,7 +211,8 @@ function drawFrameTemplateOnCanvas(
   frameConfig: FrameTemplateConfig | undefined,
   loadedLogoImg: HTMLImageElement | null,
   canvasWidth: number,
-  canvasHeight: number
+  canvasHeight: number,
+  aspectRatio: string = '9:16'
 ) {
   if (!frameConfig || !frameConfig.templateId || frameConfig.templateId === 'none') return;
 
@@ -256,6 +257,86 @@ function drawFrameTemplateOnCanvas(
     drawPath('M 0,1752 Q 540,1858 1080,1770 L 1080,1920 L 0,1920 Z', theme.primary, 1);
     drawPath('M 0,1805 Q 540,1892 1080,1818 L 1080,1920 L 0,1920 Z', theme.primaryDark, 0.6);
 
+    ctx.restore();
+  }
+
+  // Aspect-Ratio-Aware Pro Bezel Frame for 1:1, 4:3, 16:9 letterbox & 16:9_landscape
+  const arNorm = (aspectRatio || '9:16').toLowerCase();
+  const barStroke = theme.id === 'bottom_fade' ? 'rgba(255,255,255,0.45)' : theme.accent;
+  const lbBounds =
+    arNorm === '1:1'
+      ? { top: 420, bottom: 1500 }
+      : arNorm === '4:3'
+        ? { top: 555, bottom: 1365 }
+        : arNorm === '16:9'
+          ? { top: 656, bottom: 1264 }
+          : null;
+
+  if (lbBounds) {
+    ctx.save();
+    ctx.scale(sx, sy);
+    const { top: t, bottom: b } = lbBounds;
+    const cornerLen = 78;
+    const padX = 28;
+    const padY = 18;
+    ctx.strokeStyle = barStroke;
+    ctx.globalAlpha = 0.72;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(14, t, 1052, b - t);
+
+    ctx.globalAlpha = 0.92;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, t);
+    ctx.lineTo(1080, t);
+    ctx.moveTo(0, b);
+    ctx.lineTo(1080, b);
+    ctx.stroke();
+
+    ctx.globalAlpha = 0.32;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, t - 8);
+    ctx.lineTo(1080, t - 8);
+    ctx.moveTo(0, b + 8);
+    ctx.lineTo(1080, b + 8);
+    ctx.stroke();
+
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = barStroke;
+    drawRoundedRectPath(ctx, 440, t - 3, 200, 6, 3);
+    ctx.fill();
+    drawRoundedRectPath(ctx, 440, b - 3, 200, 6, 3);
+    ctx.fill();
+
+    ctx.globalAlpha = 0.95;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'square';
+    ctx.beginPath();
+    ctx.moveTo(padX, t + padY + cornerLen); ctx.lineTo(padX, t + padY); ctx.lineTo(padX + cornerLen, t + padY);
+    ctx.moveTo(1080 - padX - cornerLen, t + padY); ctx.lineTo(1080 - padX, t + padY); ctx.lineTo(1080 - padX, t + padY + cornerLen);
+    ctx.moveTo(padX, b - padY - cornerLen); ctx.lineTo(padX, b - padY); ctx.lineTo(padX + cornerLen, b - padY);
+    ctx.moveTo(1080 - padX - cornerLen, b - padY); ctx.lineTo(1080 - padX, b - padY); ctx.lineTo(1080 - padX, b - padY - cornerLen);
+    ctx.stroke();
+    ctx.restore();
+  } else if (arNorm === '16:9_landscape') {
+    ctx.save();
+    ctx.scale(canvasWidth / 1920, canvasHeight / 1080);
+    const m = 34;
+    const len = 76;
+    ctx.strokeStyle = barStroke;
+    ctx.globalAlpha = 0.48;
+    ctx.lineWidth = 2.5;
+    drawRoundedRectPath(ctx, 20, 20, 1880, 1040, 10);
+    ctx.stroke();
+    ctx.globalAlpha = 0.92;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(m, m + len); ctx.lineTo(m, m); ctx.lineTo(m + len, m);
+    ctx.moveTo(1920 - m - len, m); ctx.lineTo(1920 - m, m); ctx.lineTo(1920 - m, m + len);
+    ctx.moveTo(m, 1080 - m - len); ctx.lineTo(m, 1080 - m); ctx.lineTo(m + len, 1080 - m);
+    ctx.moveTo(1920 - m - len, 1080 - m); ctx.lineTo(1920 - m, 1080 - m); ctx.lineTo(1920 - m, 1080 - m - len);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -1723,7 +1804,8 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
       frameConfig,
       loadedFrameLogoImg,
       targetWidth,
-      targetHeight
+      targetHeight,
+      aspectRatio
     );
 
     // Draw Active Looping Top-Right Logo Watermark (Barakah Logo Loop)

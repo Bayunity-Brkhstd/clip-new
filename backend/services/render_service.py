@@ -543,6 +543,7 @@ async def render_single_batch_clip(
                     frame_png_path,
                     canvas_w_f,
                     canvas_h_f,
+                    settings.aspect_ratio,
                 )
             except Exception as f_ex:
                 logger.warning(f"Could not render frame overlay PNG: {f_ex}")

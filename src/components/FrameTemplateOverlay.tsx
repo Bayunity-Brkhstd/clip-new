@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import type { AspectRatioOption } from '../types';
 
 export type FrameTemplateId =
   | 'none'
@@ -133,12 +134,27 @@ export const DEFAULT_FRAME_TEMPLATE_CONFIG: FrameTemplateConfig = {
 interface FrameTemplateOverlayProps {
   config: FrameTemplateConfig;
   phoneWidth: number;
+  aspectRatio?: AspectRatioOption;
   onChange?: (next: FrameTemplateConfig) => void;
+}
+
+function getLetterboxBounds(aspectRatio?: AspectRatioOption): { top: number; bottom: number } | null {
+  switch (aspectRatio) {
+    case '1:1':
+      return { top: 420, bottom: 1500 };
+    case '4:3':
+      return { top: 555, bottom: 1365 };
+    case '16:9':
+      return { top: 656, bottom: 1264 };
+    default:
+      return null;
+  }
 }
 
 export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
   config,
   phoneWidth,
+  aspectRatio = '9:16',
   onChange,
 }) => {
   const topLogoVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -246,6 +262,87 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
           />
         </svg>
       )}
+
+      {/* Aspect-Ratio-Aware Pro Bezel Frame for 1:1, 4:3, 16:9 Letterbox & 16:9 Landscape */}
+      {(() => {
+        const bounds = getLetterboxBounds(aspectRatio);
+        if (bounds) {
+          const t = bounds.top;
+          const b = bounds.bottom;
+          const barStroke = theme.id === 'bottom_fade' ? 'rgba(255,255,255,0.45)' : theme.accent;
+          const cornerLen = 78;
+          const padX = 28;
+          const padY = 18;
+          const thick = 5;
+          return (
+            <svg
+              className="fto-svg"
+              viewBox="0 0 1080 1920"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              style={{ zIndex: 29 }}
+            >
+              {/* Soft inner ambient glow framing the video window */}
+              <rect
+                x="14"
+                y={t}
+                width="1052"
+                height={b - t}
+                fill="none"
+                stroke={barStroke}
+                strokeWidth="2.5"
+                opacity="0.72"
+              />
+              {/* Precision top & bottom hairline rules */}
+              <line x1="0" y1={t} x2="1080" y2={t} stroke={barStroke} strokeWidth="4" opacity="0.92" />
+              <line x1="0" y1={b} x2="1080" y2={b} stroke={barStroke} strokeWidth="4" opacity="0.92" />
+              <line x1="0" y1={t - 8} x2="1080" y2={t - 8} stroke={barStroke} strokeWidth="1.2" opacity="0.32" />
+              <line x1="0" y1={b + 8} x2="1080" y2={b + 8} stroke={barStroke} strokeWidth="1.2" opacity="0.32" />
+              {/* Center accent ticks */}
+              <rect x="440" y={t - 3} width="200" height="6" rx="3" fill={barStroke} opacity="0.9" />
+              <rect x="440" y={b - 3} width="200" height="6" rx="3" fill={barStroke} opacity="0.9" />
+              {/* Sleek corner L-brackets around the viewport */}
+              <path
+                d={`M ${padX},${t + padY + cornerLen} L ${padX},${t + padY} L ${padX + cornerLen},${t + padY}`}
+                fill="none" stroke={barStroke} strokeWidth={thick} strokeLinecap="square" opacity="0.95"
+              />
+              <path
+                d={`M ${1080 - padX - cornerLen},${t + padY} L ${1080 - padX},${t + padY} L ${1080 - padX},${t + padY + cornerLen}`}
+                fill="none" stroke={barStroke} strokeWidth={thick} strokeLinecap="square" opacity="0.95"
+              />
+              <path
+                d={`M ${padX},${b - padY - cornerLen} L ${padX},${b - padY} L ${padX + cornerLen},${b - padY}`}
+                fill="none" stroke={barStroke} strokeWidth={thick} strokeLinecap="square" opacity="0.95"
+              />
+              <path
+                d={`M ${1080 - padX - cornerLen},${b - padY} L ${1080 - padX},${b - padY} L ${1080 - padX},${b - padY - cornerLen}`}
+                fill="none" stroke={barStroke} strokeWidth={thick} strokeLinecap="square" opacity="0.95"
+              />
+            </svg>
+          );
+        }
+        if (aspectRatio === '16:9_landscape') {
+          const barStroke = theme.id === 'bottom_fade' ? 'rgba(255,255,255,0.45)' : theme.accent;
+          const m = 34;
+          const len = 76;
+          return (
+            <svg
+              className="fto-svg"
+              viewBox="0 0 1920 1080"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              style={{ zIndex: 29 }}
+            >
+              <rect x="20" y="20" width="1880" height="1040" rx="10" fill="none" stroke={barStroke} strokeWidth="2.5" opacity="0.48" />
+              <path d={`M ${m},${m + len} L ${m},${m} L ${m + len},${m}`} fill="none" stroke={barStroke} strokeWidth="5" opacity="0.92" />
+              <path d={`M ${1920 - m - len},${m} L ${1920 - m},${m} L ${1920 - m},${m + len}`} fill="none" stroke={barStroke} strokeWidth="5" opacity="0.92" />
+              <path d={`M ${m},${1080 - m - len} L ${m},${1080 - m} L ${m + len},${1080 - m}`} fill="none" stroke={barStroke} strokeWidth="5" opacity="0.92" />
+              <path d={`M ${1920 - m - len},${1080 - m} L ${1920 - m},${1080 - m} L ${1920 - m},${1080 - m - len}`} fill="none" stroke={barStroke} strokeWidth="5" opacity="0.92" />
+            </svg>
+          );
+        }
+        return null;
+      })()}
 
       {/* Active Looping Logo Watermark (Barakah Logo Loop) - freely draggable full-screen */}
       {(config.topLogoEnabled !== false) && (

@@ -5471,6 +5471,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                 <FrameTemplateOverlay
                   config={frameConfig}
                   phoneWidth={phoneWidth}
+                  aspectRatio={aspectRatio}
                   onChange={setFrameConfig}
                 />
 
