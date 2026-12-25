@@ -1,5 +1,5 @@
-import React from 'react';
-import { Award, ExternalLink, X, FileText, GitBranch } from 'lucide-react';
+import React, { useState } from 'react';
+import { Award, ExternalLink, X, FileText, GitBranch, Network, ArrowLeft } from 'lucide-react';
 import styles from './CreditModal.module.css';
 
 interface CreditModalProps {
@@ -8,27 +8,50 @@ interface CreditModalProps {
 }
 
 export const CreditModal: React.FC<CreditModalProps> = ({ isOpen, onClose }) => {
+  const [showMindmap, setShowMindmap] = useState(false);
+
   if (!isOpen) return null;
 
   const handleOpenRawCredit = () => {
     window.open('/credit.md', '_blank');
   };
 
+  const handleOpenRawMindmap = () => {
+    window.open('/cheat-clip-pro-mindmap.html', '_blank');
+  };
+
   return (
     <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.card} onClick={e => e.stopPropagation()}>
+      <div
+        className={styles.card}
+        onClick={e => e.stopPropagation()}
+        style={
+          showMindmap
+            ? {
+                width: '97vw',
+                maxWidth: '97vw',
+                height: '94vh',
+                maxHeight: '94vh',
+                padding: 0,
+                overflow: 'hidden',
+              }
+            : undefined
+        }
+      >
         {/* Header */}
         <div className={styles.header}>
           <div className={styles.headerLeft}>
             <div className={styles.headerIcon}>
-              <Award size={20} />
+              {showMindmap ? <Network size={20} /> : <Award size={20} />}
             </div>
             <div>
               <h3 className={styles.headerTitle}>
-                Penghargaan &amp; Kredit Pengembang
+                {showMindmap ? 'Mindmap Arsitektur Cheat Clip PRO' : 'Penghargaan & Kredit Pengembang'}
               </h3>
               <p className={styles.headerSubtitle}>
-                // CHEAT CLIP PRO ACKNOWLEDGMENTS &amp; TRIBUTE
+                {showMindmap
+                  ? '// INTERACTIVE FULL-SCREEN SYSTEM MINDMAP'
+                  : '// CHEAT CLIP PRO ACKNOWLEDGMENTS & TRIBUTE'}
               </p>
             </div>
           </div>
@@ -37,17 +60,42 @@ export const CreditModal: React.FC<CreditModalProps> = ({ isOpen, onClose }) => 
             <button
               type="button"
               className={styles.rawBtn}
-              onClick={handleOpenRawCredit}
-              title="Buka berkas credit.md mentah di tab baru"
+              onClick={() => setShowMindmap(v => !v)}
+              title={showMindmap ? 'Kembali ke halaman kredit' : 'Tampilkan Mindmap interaktif layar penuh'}
+              style={
+                showMindmap
+                  ? {
+                      borderColor: '#00f0ff',
+                      background: 'rgba(0, 240, 255, 0.16)',
+                      color: '#e0f2fe',
+                    }
+                  : undefined
+              }
+            >
+              {showMindmap ? <ArrowLeft size={12} /> : <Network size={12} />}
+              <span>{showMindmap ? 'Kredit' : 'Mindmap'}</span>
+            </button>
+            <button
+              type="button"
+              className={styles.rawBtn}
+              onClick={showMindmap ? handleOpenRawMindmap : handleOpenRawCredit}
+              title={
+                showMindmap
+                  ? 'Buka Mindmap di tab baru'
+                  : 'Buka berkas credit.md mentah di tab baru'
+              }
             >
               <FileText size={12} />
-              <span>credit.md</span>
+              <span>{showMindmap ? 'Tab Baru' : 'credit.md'}</span>
               <ExternalLink size={10} />
             </button>
             <button
               type="button"
               className={styles.closeBtn}
-              onClick={onClose}
+              onClick={() => {
+                setShowMindmap(false);
+                onClose();
+              }}
               title="Tutup (Esc)"
             >
               <X size={16} />
@@ -55,7 +103,22 @@ export const CreditModal: React.FC<CreditModalProps> = ({ isOpen, onClose }) => 
           </div>
         </div>
 
-        {/* Scrollable Body */}
+        {/* Full-screen Mindmap OR Scrollable Credits Body */}
+        {showMindmap ? (
+          <div style={{ flex: 1, width: '100%', minHeight: 0, background: '#0b0f19', position: 'relative' }}>
+            <iframe
+              src="/cheat-clip-pro-mindmap.html"
+              title="Cheat Clip Pro Interactive Mindmap"
+              style={{
+                width: '100%',
+                height: '100%',
+                border: 'none',
+                display: 'block',
+              }}
+            />
+          </div>
+        ) : (
+        <>
         <div className={styles.body}>
           <div className={styles.introBox}>
             Dokumen ini didedikasikan sebagai bentuk apresiasi, rasa syukur, dan penghormatan setinggi-tingginya kepada seluruh entitas, teknologi, musik pelarian, dan komunitas yang menemani malam-malam panjang selama perancangan serta eksekusi proyek <strong>Cheat Clip PRO</strong>.
@@ -219,16 +282,29 @@ export const CreditModal: React.FC<CreditModalProps> = ({ isOpen, onClose }) => 
               <FileText size={13} />
               <span>Buka credit.md</span>
             </button>
+            <button
+              type="button"
+              className={styles.footerBtn}
+              onClick={() => setShowMindmap(true)}
+            >
+              <Network size={13} />
+              <span>Buka Mindmap Full</span>
+            </button>
           </div>
 
           <button
             type="button"
             className={`${styles.footerBtn} ${styles.primary}`}
-            onClick={onClose}
+            onClick={() => {
+              setShowMindmap(false);
+              onClose();
+            }}
           >
             Tutup
           </button>
         </div>
+        </>
+        )}
       </div>
     </div>
   );

@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cheat Clip Pro — Interactive Mindmap</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --dot: rgba(148, 163, 184, 0.16);
+      --card-bg: rgba(17, 24, 39, 0.88);
+      --card-border: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+
+      --c-center-1: #3b82f6;
+      --c-center-2: #8b5cf6;
+
+      --c-input: #06b6d4;
+      --c-ai: #a855f7;
+      --c-studio: #10b981;
+      --c-render: #f59e0b;
+      --c-arch: #ec4899;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      user-select: none;
+    }
+
+    /* Top Header HUD */
+    .hud-header {
+      position: fixed;
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-pill {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--c-center-1), var(--c-center-2));
+      box-shadow: 0 0 12px var(--c-center-2);
+    }
+
+    .brand-pill h1 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .brand-pill span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .hint-pill {
+      pointer-events: auto;
+      padding: 8px 14px;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Infinite Canvas Viewport */
+    #viewport {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      background-image: radial-gradient(var(--dot) 1.25px, transparent 1.25px);
+      background-size: 26px 26px;
+      background-position: 0 0;
+      overflow: hidden;
+    }
+
+    #viewport.dragging {
+      cursor: grabbing;
+    }
+
+    #canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 2400px;
+      height: 1600px;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    svg#connectors {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    .connector-path {
+      fill: none;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      opacity: 0.55;
+      transition: opacity 0.25s ease, stroke-width 0.25s ease, filter 0.25s ease;
+    }
+
+    .connector-path.sub {
+      stroke-width: 1.75;
+      stroke-dasharray: 5 5;
+      opacity: 0.4;
+    }
+
+    .connector-path.active {
+      opacity: 1;
+      stroke-width: 3.2;
+      filter: drop-shadow(0 0 8px currentColor);
+    }
+
+    .connector-path.dimmed {
+      opacity: 0.14;
+    }
+
+    /* Nodes */
+    .node {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.22s ease,
+                  border-color 0.22s ease,
+                  opacity 0.25s ease;
+      cursor: pointer;
+    }
+
+    .node.dimmed {
+      opacity: 0.32;
+    }
+
+    /* Center Node */
+    .center-node {
+      width: 290px;
+      padding: 22px 24px;
+      border-radius: 20px;
+      background: linear-gradient(145deg, rgba(23, 33, 56, 0.96), rgba(15, 23, 42, 0.96));
+      border: 1.5px solid rgba(99, 102, 241, 0.55);
+      box-shadow:
+        0 0 40px rgba(59, 130, 246, 0.25),
+        0 0 80px rgba(139, 92, 246, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      text-align: center;
+      z-index: 10;
+    }
+
+    .center-node:hover {
+      transform: translate(-50%, -50%) scale(1.04);
+      border-color: rgba(139, 92, 246, 0.9);
+      box-shadow:
+        0 0 55px rgba(59, 130, 246, 0.38),
+        0 0 95px rgba(139, 92, 246, 0.25);
+    }
+
+    .center-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #c4b5fd;
+      background: rgba(139, 92, 246, 0.16);
+      border: 1px solid rgba(139, 92, 246, 0.35);
+      margin-bottom: 10px;
+    }
+
+    .center-node h2 {
+      font-size: 24px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+
+    .center-node p {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+
+    /* Branch Nodes */
+    .branch-node {
+      width: 245px;
+      padding: 15px 18px;
+      border-radius: 16px;
+      background: var(--card-bg);
+      backdrop-filter: blur(10px);
+      border: 1.5px solid var(--accent, var(--card-border));
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4), 0 0 22px color-mix(in srgb, var(--accent) 22%, transparent);
+      z-index: 8;
+    }
+
+    .branch-node:hover {
+      transform: translate(-50%, -50%) translateY(-3px) scale(1.03);
+      box-shadow: 0 16px 34px rgba(0, 0, 0, 0.5), 0 0 30px color-mix(in srgb, var(--accent) 40%, transparent);
+    }
+
+    .branch-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .branch-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .branch-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      flex-shrink: 0;
+    }
+
+    .branch-toggle {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      border-radius: 8px;
+      padding: 2px 7px;
+    }
+
+    .branch-sub {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    /* Leaf Nodes */
+    .leaf-node {
+      width: 220px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid color-mix(in srgb, var(--accent) 40%, rgba(148, 163, 184, 0.16));
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32);
+      z-index: 6;
+    }
+
+    .leaf-node:hover {
+      transform: translate(-50%, -50%) translateY(-2px) scale(1.035);
+      border-color: var(--accent);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45), 0 0 18px color-mix(in srgb, var(--accent) 30%, transparent);
+    }
+
+    .leaf-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #e2e8f0;
+      margin-bottom: 3px;
+    }
+
+    .leaf-meta {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hidden-leaf {
+      opacity: 0 !important;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(0.85);
+    }
+
+    /* Bottom Zoom Controls */
+    .controls-bar {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 16px;
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.45);
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(30, 41, 59, 0.8);
+      color: #f1f5f9;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(51, 65, 85, 0.95);
+      border-color: rgba(148, 163, 184, 0.45);
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.96);
+    }
+
+    .zoom-readout {
+      min-width: 54px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 768px) {
+      .hint-pill {
+        display: none;
+      }
+      .controls-bar {
+        bottom: 14px;
+        padding: 6px 10px;
+      }
+      .ctrl-btn {
+        padding: 7px 10px;
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="hud-header">
+    <div class="brand-pill">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>Cheat Clip Pro — Mindmap</h1>
+        <span>Arsitektur, Modul &amp; Ekosistem Aplikasi</span>
+      </div>
+    </div>
+    <div class="hint-pill">Drag kanvas untuk geser • Scroll untuk zoom • Klik cabang untuk expand/collapse</div>
+  </header>
+
+  <main id="viewport">
+    <div id="canvas">
+      <svg id="connectors"></svg>
+    </div>
+  </main>
+
+  <div class="controls-bar" role="toolbar" aria-label="Kontrol Zoom Mindmap">
+    <button class="ctrl-btn" id="btn-zoom-out" title="Zoom Out">− Zoom Out</button>
+    <span class="zoom-readout" id="zoom-readout">100%</span>
+    <button class="ctrl-btn" id="btn-zoom-in" title="Zoom In">+ Zoom In</button>
+    <button class="ctrl-btn" id="btn-reset" title="Reset View">⟲ Reset View</button>
+  </div>
+
+  <script>
+    const CENTER = { x: 1200, y: 800 };
+
+    const BRANCHES = [
+      {
+        id: 'input',
+        title: 'Input & Ingestion',
+        subtitle: 'Sumber video & ekstraksi audio',
+        accent: '#06b6d4',
+        pos: { x: 740, y: 400 },
+        leaves: [
+          { title: 'YouTube URL Tracker & Cookies', meta: 'youtube_service.py, cookies.py, proxy.py', dx: -335, dy: -175 },
+          { title: 'Google Drive Integration', meta: 'gdrive_service.py', dx: -355, dy: -90 },
+          { title: 'Local File Upload', meta: 'routers/media.py', dx: -355, dy: -5 },
+          { title: 'Download Service', meta: 'backend/services/', dx: -335, dy: 80 },
+          { title: 'Audio Extraction', meta: 'src/utils/audioExtractor.ts', dx: -275, dy: 165 }
+        ]
+      },
+      {
+        id: 'ai',
+        title: 'AI Analysis & Viral Detection',
+        subtitle: 'Transkripsi, LLM & deteksi wajah',
+        accent: '#a855f7',
+        pos: { x: 1660, y: 400 },
+        leaves: [
+          { title: 'Speech-to-Text & Transkripsi', meta: 'Whisper / local_transcribe.py', dx: 315, dy: -175 },
+          { title: 'AI Service & Multi-Key Rotator', meta: 'ai_service.py, key_rotator.py', dx: 350, dy: -90 },
+          { title: 'Heatmap & Engagement Timeline', meta: 'heatmap.py, HeatmapTimeline.tsx', dx: 355, dy: -5 },
+          { title: 'Face Detection YuNet ONNX & Haar', meta: 'face_detection_yunet.onnx, clientFaceDetector.ts', dx: 350, dy: 80 },
+          { title: 'Auto Clip Suggestion & Scoring', meta: 'Viral hook scoring engine', dx: 295, dy: 165 }
+        ]
+      },
+      {
+        id: 'studio',
+        title: 'Clip Studio & Editor',
+        subtitle: 'Menu ringkas, efek, frame & takarir',
+        accent: '#10b981',
+        pos: { x: 1710, y: 970 },
+        leaves: [
+          { title: 'Smart Crop & Dual Speaker', meta: 'ClipStudioSection.tsx, dual_face Atas/Bawah', dx: 320, dy: -260 },
+          { title: 'CapCut Title Anim & Box Studio', meta: 'TitleAnimationStudio.tsx (6 anim, 5 box)', dx: 365, dy: -185 },
+          { title: 'Frame Templates & Gradasi Hitam', meta: 'FrameTemplateStudio.tsx, bottom_fade', dx: 380, dy: -110 },
+          { title: 'Logo Loop Bergerak (Drag Full)', meta: 'barakah-logo-loop-white.webm (-10..95%)', dx: 380, dy: -35 },
+          { title: 'Efek Video (filters.rs Allowlist)', meta: 'VideoEffectsStudio.tsx, video_effects.py', dx: 375, dy: 40 },
+          { title: 'Subtitle Cue Editor & Arab RTL', meta: 'SubtitleCueEditor.tsx, Noto Naskh Arabic, ع ON/OFF', dx: 355, dy: 115 },
+          { title: 'Timeline Cropper & Live Sync', meta: 'ClipTrimmerModal.tsx, effectiveClipStart/End', dx: 325, dy: 190 },
+          { title: 'Fonts, Emoji & Multi-lang ID/EN', meta: 'Yellowtail, Archivo Black, seguiemj, locales/', dx: 255, dy: 265 }
+        ]
+      },
+      {
+        id: 'render',
+        title: 'Batch Render & Export',
+        subtitle: 'Dual-engine GPU/CPU, filtergraph & SSE',
+        accent: '#f59e0b',
+        pos: { x: 1200, y: 1255 },
+        leaves: [
+          { title: 'FFmpeg Video Engine & Filtergraph', meta: 'video_engine.py, video/filtergraph.py [v_fx]', dx: -365, dy: 165 },
+          { title: 'Frame & Title Box PNG Overlays', meta: 'frame_overlay.py, libass Noto Naskh RTL', dx: -130, dy: 220 },
+          { title: 'Client WebCodecs GPU Renderer', meta: 'clientRenderer.ts, webcodecsRenderer.ts', dx: 130, dy: 220 },
+          { title: 'Render Cache v13 & Batch SSE', meta: 'render_cache.py, BatchRenderProgressModal.tsx', dx: 365, dy: 165 }
+        ]
+      },
+      {
+        id: 'arch',
+        title: 'System Architecture & Ops',
+        subtitle: 'Web native Windows, monitor & updater',
+        accent: '#ec4899',
+        pos: { x: 690, y: 970 },
+        leaves: [
+          { title: 'Frontend React + TS + Vite', meta: 'src/App.tsx, Menu Box Tabbed Navigation', dx: -325, dy: -200 },
+          { title: 'Native Windows Runner (No Build)', meta: 'start.bat, scripts/dev.js', dx: -360, dy: -120 },
+          { title: 'Auto-Updater GitHub Public', meta: 'update.bat (fetch + pull --ff-only main)', dx: -365, dy: -40 },
+          { title: 'Setup Installer & Engine Monitor', meta: 'SetupMonitorModal.tsx, routers/setup.py', dx: -360, dy: 40 },
+          { title: 'Low-RAM / No-GPU Mode', meta: '720p, 24fps, ultrafast CPU, threads 2', dx: -345, dy: 120 },
+          { title: 'Backend FastAPI & Docker', meta: 'backend/main.py, Dockerfile, docker-compose.yml', dx: -295, dy: 200 }
+        ]
+      }
+    ];
+
+    const viewport = document.getElementById('viewport');
+    const canvas = document.getElementById('canvas');
+    const svg = document.getElementById('connectors');
+    const zoomReadout = document.getElementById('zoom-readout');
+
+    const state = {
+      scale: 1,
+      tx: 0,
+      ty: 0,
+      dragging: false,
+      startX: 0,
+      startY: 0,
+      collapsed: new Set()
+    };
+
+    function createSVGPath(x1, y1, x2, y2, color, isSub = false, branchId = '') {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const dx = (x2 - x1) * 0.5;
+      const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+      path.setAttribute('d', d);
+      path.setAttribute('stroke', color);
+      path.style.color = color;
+      path.classList.add('connector-path');
+      if (isSub) path.classList.add('sub');
+      if (branchId) path.dataset.branch = branchId;
+      return path;
+    }
+
+    function renderMindmap() {
+      // Clear existing nodes (keep svg)
+      canvas.querySelectorAll('.node').forEach((n) => n.remove());
+      svg.innerHTML = '';
+
+      // Center node
+      const centerEl = document.createElement('div');
+      centerEl.className = 'node center-node';
+      centerEl.style.left = CENTER.x + 'px';
+      centerEl.style.top = CENTER.y + 'px';
+      centerEl.innerHTML = `
+        <div class="center-badge">Core Workspace</div>
+        <h2>Cheat Clip Pro</h2>
+        <p>Desktop &amp; Web Video Clipping Studio</p>
+      `;
+      centerEl.addEventListener('click', () => {
+        if (state.collapsed.size > 0) {
+          state.collapsed.clear();
+        } else {
+          BRANCHES.forEach((b) => state.collapsed.add(b.id));
+        }
+        updateCollapseStates();
+      });
+      canvas.appendChild(centerEl);
+
+      // Branches & Leaves
+      BRANCHES.forEach((branch) => {
+        // Connector center -> branch
+        const mainPath = createSVGPath(CENTER.x, CENTER.y, branch.pos.x, branch.pos.y, branch.accent, false, branch.id);
+        svg.appendChild(mainPath);
+
+        const branchEl = document.createElement('div');
+        branchEl.className = 'node branch-node';
+        branchEl.dataset.branch = branch.id;
+        branchEl.style.left = branch.pos.x + 'px';
+        branchEl.style.top = branch.pos.y + 'px';
+        branchEl.style.setProperty('--accent', branch.accent);
+        branchEl.innerHTML = `
+          <div class="branch-header">
+            <div class="branch-title">
+              <span class="branch-dot"></span>
+              <span>${branch.title}</span>
+            </div>
+            <span class="branch-toggle">${branch.leaves.length}</span>
+          </div>
+          <div class="branch-sub">${branch.subtitle}</div>
+        `;
+
+        branchEl.addEventListener('mouseenter', () => highlightBranch(branch.id));
+        branchEl.addEventListener('mouseleave', () => highlightBranch(null));
+        branchEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (state.collapsed.has(branch.id)) {
+            state.collapsed.delete(branch.id);
+          } else {
+            state.collapsed.add(branch.id);
+          }
+          updateCollapseStates();
+        });
+
+        canvas.appendChild(branchEl);
+
+        branch.leaves.forEach((leaf) => {
+          const lx = branch.pos.x + leaf.dx;
+          const ly = branch.pos.y + leaf.dy;
+
+          const subPath = createSVGPath(branch.pos.x, branch.pos.y, lx, ly, branch.accent, true, branch.id);
+          svg.appendChild(subPath);
+
+          const leafEl = document.createElement('div');
+          leafEl.className = 'node leaf-node';
+          leafEl.dataset.branch = branch.id;
+          leafEl.style.left = lx + 'px';
+          leafEl.style.top = ly + 'px';
+          leafEl.style.setProperty('--accent', branch.accent);
+          leafEl.innerHTML = `
+            <div class="leaf-title">${leaf.title}</div>
+            <div class="leaf-meta" title="${leaf.meta}">${leaf.meta}</div>
+          `;
+          leafEl.addEventListener('mouseenter', () => highlightBranch(branch.id));
+          leafEl.addEventListener('mouseleave', () => highlightBranch(null));
+          canvas.appendChild(leafEl);
+        });
+      });
+    }
+
+    function highlightBranch(activeId) {
+      const paths = svg.querySelectorAll('.connector-path');
+      const nodes = canvas.querySelectorAll('.branch-node, .leaf-node');
+
+      if (!activeId) {
+        paths.forEach((p) => p.classList.remove('active', 'dimmed'));
+        nodes.forEach((n) => n.classList.remove('dimmed'));
+        return;
+      }
+
+      paths.forEach((p) => {
+        if (p.dataset.branch === activeId) {
+          p.classList.add('active');
+          p.classList.remove('dimmed');
+        } else {
+          p.classList.remove('active');
+          p.classList.add('dimmed');
+        }
+      });
+
+      nodes.forEach((n) => {
+        if (n.dataset.branch === activeId) {
+          n.classList.remove('dimmed');
+        } else {
+          n.classList.add('dimmed');
+        }
+      });
+    }
+
+    function updateCollapseStates() {
+      canvas.querySelectorAll('.leaf-node').forEach((leaf) => {
+        leaf.classList.toggle('hidden-leaf', state.collapsed.has(leaf.dataset.branch));
+      });
+      svg.querySelectorAll('.connector-path.sub').forEach((path) => {
+        path.style.opacity = state.collapsed.has(path.dataset.branch) ? '0' : '';
+      });
+    }
+
+    function applyTransform() {
+      canvas.style.transform = `translate(${state.tx}px, ${state.ty}px) scale(${state.scale})`;
+      viewport.style.backgroundPosition = `${state.tx}px ${state.ty}px`;
+      viewport.style.backgroundSize = `${26 * state.scale}px ${26 * state.scale}px`;
+      zoomReadout.textContent = Math.round(state.scale * 100) + '%';
+    }
+
+    function resetView() {
+      const vw = viewport.clientWidth;
+      const vh = viewport.clientHeight;
+      const fitScale = Math.min(vw / 1720, vh / 1220, 1);
+      state.scale = Math.max(0.42, Math.min(1.05, Number(fitScale.toFixed(2))));
+      state.tx = vw / 2 - CENTER.x * state.scale;
+      state.ty = vh / 2 - CENTER.y * state.scale;
+      applyTransform();
+    }
+
+    function zoomAt(factor, clientX, clientY) {
+      const rect = viewport.getBoundingClientRect();
+      const cx = clientX - rect.left;
+      const cy = clientY - rect.top;
+      const nextScale = Math.max(0.35, Math.min(2.2, state.scale * factor));
+      const ratio = nextScale / state.scale;
+
+      state.tx = cx - (cx - state.tx) * ratio;
+      state.ty = cy - (cy - state.ty) * ratio;
+      state.scale = nextScale;
+      applyTransform();
+    }
+
+    // Pan events
+    viewport.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.node')) return;
+      state.dragging = true;
+      state.startX = e.clientX - state.tx;
+      state.startY = e.clientY - state.ty;
+      viewport.classList.add('dragging');
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!state.dragging) return;
+      state.tx = e.clientX - state.startX;
+      state.ty = e.clientY - state.startY;
+      applyTransform();
+    });
+
+    window.addEventListener('pointerup', () => {
+      state.dragging = false;
+      viewport.classList.remove('dragging');
+    });
+
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      zoomAt(factor, e.clientX, e.clientY);
+    }, { passive: false });
+
+    document.getElementById('btn-zoom-in').addEventListener('click', () => {
+      zoomAt(1.18, viewport.clientWidth / 2, viewport.clientHeight / 2);
+    });
+
+    document.getElementById('btn-zoom-out').addEventListener('click', () => {
+      zoomAt(0.85, viewport.clientWidth / 2, viewport.clientHeight / 2);
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', resetView);
+    window.addEventListener('resize', resetView);
+
+    renderMindmap();
+    resetView();
+  </script>
+</body>
+</html>
