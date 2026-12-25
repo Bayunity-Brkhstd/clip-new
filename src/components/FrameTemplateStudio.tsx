@@ -91,47 +91,50 @@ export const FrameTemplateStudio: React.FC<FrameTemplateStudioProps> = ({
       {active && (
         <>
           <div className="fts-fields">
-            {/* Label Script (gaya tulisan tangan "Dawuh") */}
-            <div className="fts-field">
-              <div className="fts-label-row">
-                <label className="fts-label">Label Script (Font: Yellowtail)</label>
-                <button
-                  type="button"
-                  className="fts-clear-btn"
-                  onClick={() => update('scriptLabel', '')}
-                >
-                  Kosongkan
-                </button>
-              </div>
-              <input
-                type="text"
-                className="fts-input"
-                value={config.scriptLabel}
-                onChange={(e) => update('scriptLabel', e.target.value)}
-                placeholder="Contoh: Lorem"
-              />
-            </div>
+            {/* Label Script & Nama Pembicara (hidden for bottom_fade template) */}
+            {config.templateId !== 'bottom_fade' && (
+              <>
+                <div className="fts-field">
+                  <div className="fts-label-row">
+                    <label className="fts-label">Label Script (Font: Yellowtail)</label>
+                    <button
+                      type="button"
+                      className="fts-clear-btn"
+                      onClick={() => update('scriptLabel', '')}
+                    >
+                      Kosongkan
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    className="fts-input"
+                    value={config.scriptLabel}
+                    onChange={(e) => update('scriptLabel', e.target.value)}
+                    placeholder="Contoh: Lorem"
+                  />
+                </div>
 
-            {/* Nama Pembicara / Speaker Pill */}
-            <div className="fts-field">
-              <div className="fts-label-row">
-                <label className="fts-label">Nama Pembicara (Font: Outfit)</label>
-                <button
-                  type="button"
-                  className="fts-clear-btn"
-                  onClick={() => update('speakerText', '')}
-                >
-                  Kosongkan
-                </button>
-              </div>
-              <input
-                type="text"
-                className="fts-input"
-                value={config.speakerText}
-                onChange={(e) => update('speakerText', e.target.value)}
-                placeholder="LOREM IPSUM SPEAKER"
-              />
-            </div>
+                <div className="fts-field">
+                  <div className="fts-label-row">
+                    <label className="fts-label">Nama Pembicara (Font: Outfit)</label>
+                    <button
+                      type="button"
+                      className="fts-clear-btn"
+                      onClick={() => update('speakerText', '')}
+                    >
+                      Kosongkan
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    className="fts-input"
+                    value={config.speakerText}
+                    onChange={(e) => update('speakerText', e.target.value)}
+                    placeholder="LOREM IPSUM SPEAKER"
+                  />
+                </div>
+              </>
+            )}
 
             {/* Upload Image / Logo Bawah Tengah */}
             <div className="fts-field full">
@@ -198,7 +201,7 @@ export const FrameTemplateStudio: React.FC<FrameTemplateStudioProps> = ({
                     onChange={(e) => update('topLogoEnabled', e.target.checked)}
                     style={{ accentColor: '#f0b429' }}
                   />
-                  Logo Loop Kanan Atas (Barakah)
+                  Logo Loop Bergerak (Barakah) — Geser Bebas
                 </label>
                 <button
                   type="button"
@@ -217,53 +220,58 @@ export const FrameTemplateStudio: React.FC<FrameTemplateStudioProps> = ({
                 </button>
               </div>
               {config.topLogoEnabled !== false && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.55rem' }}>
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', fontSize: '0.67rem', color: '#cbd5e1' }}>
-                    <span style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span>Ukuran</span>
-                      <strong style={{ color: '#f0b429' }}>{config.topLogoSizePct ?? 26}%</strong>
-                    </span>
-                    <input
-                      type="range"
-                      min={10}
-                      max={60}
-                      step={1}
-                      value={config.topLogoSizePct ?? 26}
-                      onChange={(e) => update('topLogoSizePct', Number(e.target.value))}
-                      style={{ accentColor: '#f0b429', width: '100%' }}
-                    />
-                  </label>
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', fontSize: '0.67rem', color: '#cbd5e1' }}>
-                    <span style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span>Kanan → Kiri</span>
-                      <strong style={{ color: '#f0b429' }}>{config.topLogoXPercent ?? 2}%</strong>
-                    </span>
-                    <input
-                      type="range"
-                      min={-5}
-                      max={70}
-                      step={0.5}
-                      value={config.topLogoXPercent ?? 2}
-                      onChange={(e) => update('topLogoXPercent', Number(e.target.value))}
-                      style={{ accentColor: '#f0b429', width: '100%' }}
-                    />
-                  </label>
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', fontSize: '0.67rem', color: '#cbd5e1' }}>
-                    <span style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span>Atas → Bawah</span>
-                      <strong style={{ color: '#f0b429' }}>{config.topLogoYPercent ?? 0.5}%</strong>
-                    </span>
-                    <input
-                      type="range"
-                      min={-5}
-                      max={30}
-                      step={0.5}
-                      value={config.topLogoYPercent ?? 0.5}
-                      onChange={(e) => update('topLogoYPercent', Number(e.target.value))}
-                      style={{ accentColor: '#f0b429', width: '100%' }}
-                    />
-                  </label>
-                </div>
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.55rem' }}>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', fontSize: '0.67rem', color: '#cbd5e1' }}>
+                      <span style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Ukuran</span>
+                        <strong style={{ color: '#f0b429' }}>{config.topLogoSizePct ?? 26}%</strong>
+                      </span>
+                      <input
+                        type="range"
+                        min={10}
+                        max={60}
+                        step={1}
+                        value={config.topLogoSizePct ?? 26}
+                        onChange={(e) => update('topLogoSizePct', Number(e.target.value))}
+                        style={{ accentColor: '#f0b429', width: '100%' }}
+                      />
+                    </label>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', fontSize: '0.67rem', color: '#cbd5e1' }}>
+                      <span style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Kanan → Kiri</span>
+                        <strong style={{ color: '#f0b429' }}>{config.topLogoXPercent ?? 2}%</strong>
+                      </span>
+                      <input
+                        type="range"
+                        min={-10}
+                        max={95}
+                        step={0.5}
+                        value={config.topLogoXPercent ?? 2}
+                        onChange={(e) => update('topLogoXPercent', Number(e.target.value))}
+                        style={{ accentColor: '#f0b429', width: '100%' }}
+                      />
+                    </label>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', fontSize: '0.67rem', color: '#cbd5e1' }}>
+                      <span style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Atas → Bawah</span>
+                        <strong style={{ color: '#f0b429' }}>{config.topLogoYPercent ?? 0.5}%</strong>
+                      </span>
+                      <input
+                        type="range"
+                        min={-10}
+                        max={95}
+                        step={0.5}
+                        value={config.topLogoYPercent ?? 0.5}
+                        onChange={(e) => update('topLogoYPercent', Number(e.target.value))}
+                        style={{ accentColor: '#f0b429', width: '100%' }}
+                      />
+                    </label>
+                  </div>
+                  <div style={{ fontSize: '0.63rem', color: '#94a3b8', marginTop: '0.35rem' }}>
+                    Tips: Logo bergerak ini juga bisa langsung <strong>di-drag &amp; digeser</strong> bebas ke seluruh layar pada Live Preview.
+                  </div>
+                </>
               )}
             </div>
 

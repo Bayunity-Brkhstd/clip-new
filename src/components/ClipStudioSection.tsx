@@ -5470,6 +5470,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                 <FrameTemplateOverlay
                   config={frameConfig}
                   phoneWidth={phoneWidth}
+                  onChange={setFrameConfig}
                 />
 
                 {/* Title Overlay with Real-time Up/Down/Left/Right Position, Duration, CapCut Animation & Scaled Font */}

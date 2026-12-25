@@ -133,13 +133,23 @@ export const DEFAULT_FRAME_TEMPLATE_CONFIG: FrameTemplateConfig = {
 interface FrameTemplateOverlayProps {
   config: FrameTemplateConfig;
   phoneWidth: number;
+  onChange?: (next: FrameTemplateConfig) => void;
 }
 
 export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
   config,
   phoneWidth,
+  onChange,
 }) => {
   const topLogoVideoRef = useRef<HTMLVideoElement | null>(null);
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    origRightPct: number;
+    origTopPct: number;
+    rectW: number;
+    rectH: number;
+  } | null>(null);
   const topLogoActive = Boolean(config.templateId && config.templateId !== 'none' && config.topLogoEnabled !== false);
 
   useEffect(() => {
@@ -237,7 +247,7 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
         </svg>
       )}
 
-      {/* Active Looping Top-Right Logo Watermark (Barakah Logo Loop) */}
+      {/* Active Looping Logo Watermark (Barakah Logo Loop) - freely draggable full-screen */}
       {(config.topLogoEnabled !== false) && (
         <video
           ref={topLogoVideoRef}
@@ -247,6 +257,7 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
           muted
           playsInline
           preload="auto"
+          title={onChange ? 'Drag untuk memindahkan logo loop ke seluruh layar' : undefined}
           onLoadedMetadata={(e) => {
             const v = e.currentTarget;
             if (v.currentTime < 0.6 && v.duration > 1.5) {
@@ -258,6 +269,52 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
             }
             v.play().catch(() => {});
           }}
+          onPointerDown={(e) => {
+            if (!onChange) return;
+            const parent = e.currentTarget.parentElement;
+            if (!parent) return;
+            const rect = parent.getBoundingClientRect();
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            e.currentTarget.style.cursor = 'grabbing';
+            dragRef.current = {
+              startX: e.clientX,
+              startY: e.clientY,
+              origRightPct: config.topLogoXPercent ?? 2,
+              origTopPct: config.topLogoYPercent ?? 0.5,
+              rectW: Math.max(1, rect.width),
+              rectH: Math.max(1, rect.height),
+            };
+          }}
+          onPointerMove={(e) => {
+            const d = dragRef.current;
+            if (!d || !onChange) return;
+            e.preventDefault();
+            const dxPct = ((e.clientX - d.startX) / d.rectW) * 100;
+            const dyPct = ((e.clientY - d.startY) / d.rectH) * 100;
+            // right increases when dragging left
+            const nextRight = Math.round(Math.max(-10, Math.min(95, d.origRightPct - dxPct)) * 2) / 2;
+            const nextTop = Math.round(Math.max(-10, Math.min(95, d.origTopPct + dyPct)) * 2) / 2;
+            onChange({
+              ...config,
+              topLogoXPercent: nextRight,
+              topLogoYPercent: nextTop,
+            });
+          }}
+          onPointerUp={(e) => {
+            if (!dragRef.current) return;
+            dragRef.current = null;
+            e.currentTarget.style.cursor = onChange ? 'grab' : 'default';
+            try {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+          }}
+          onPointerCancel={() => {
+            dragRef.current = null;
+          }}
           style={{
             position: 'absolute',
             top: `${config.topLogoYPercent ?? 0.5}%`,
@@ -266,7 +323,9 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
             height: 'auto',
             display: 'block',
             objectFit: 'contain',
-            pointerEvents: 'none',
+            pointerEvents: onChange ? 'auto' : 'none',
+            cursor: onChange ? 'grab' : 'default',
+            touchAction: 'none',
             filter: 'drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65))',
             zIndex: 34,
           }}
@@ -281,13 +340,13 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
         </div>
       )}
 
-      {/* Bottom-Left Brush Script Accent Label (e.g. "Dawuh" style) */}
-      {config.scriptLabel.trim() && (
+      {/* Bottom-Left Brush Script Accent Label (hidden on bottom_fade gradient template) */}
+      {config.templateId !== 'bottom_fade' && config.scriptLabel.trim() && (
         <div className="fto-script-label">{config.scriptLabel}</div>
       )}
 
-      {/* Bottom-Left Speaker Name Pill */}
-      {config.speakerText.trim() && (
+      {/* Bottom-Left Speaker Name Pill (hidden on bottom_fade gradient template) */}
+      {config.templateId !== 'bottom_fade' && config.speakerText.trim() && (
         <div className="fto-speaker-pill">{config.speakerText}</div>
       )}
 

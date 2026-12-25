@@ -234,8 +234,8 @@ def render_frame_overlay_png(
         img = Image.alpha_composite(img, wm_layer)
         draw_main = ImageDraw.Draw(img)
 
-    # Bottom-left Speaker Name Pill
-    speaker_text = str(frame_config.get("speakerText") or "").strip().upper()
+    # Bottom-left Speaker Name Pill (hidden on bottom_fade gradient template)
+    speaker_text = "" if template_id == "bottom_fade" else str(frame_config.get("speakerText") or "").strip().upper()
     if speaker_text:
         pill_font_px = max(14, int(round(8.5 * u)))
         pill_font = _load_font(["Outfit.ttf", "Poppins.ttf", "arialbd.ttf"], pill_font_px)
@@ -264,8 +264,8 @@ def render_frame_overlay_png(
             fill=_hex_to_rgba(theme["text"], 1.0),
         )
 
-    # Bottom-left Script Label (italic/script fallback)
-    script_label = str(frame_config.get("scriptLabel") or "").strip()
+    # Bottom-left Script Label (hidden on bottom_fade gradient template)
+    script_label = "" if template_id == "bottom_fade" else str(frame_config.get("scriptLabel") or "").strip()
     if script_label:
         script_font_px = max(26, int(round(21 * u)))
         script_font = _load_font(

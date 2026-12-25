@@ -292,9 +292,9 @@ function drawFrameTemplateOnCanvas(
     ctx.restore();
   }
 
-  // Bottom-left Speaker Name Pill (rendered first so script label sits slightly overlapping on top)
+  // Bottom-left Speaker Name Pill (hidden on bottom_fade gradient template)
   const speakerBottomPx = canvasHeight * 0.069;
-  if (frameConfig.speakerText.trim()) {
+  if (frameConfig.templateId !== 'bottom_fade' && frameConfig.speakerText.trim()) {
     const pillFontPx = Math.round(8.5 * u);
     const pillText = frameConfig.speakerText.trim().toUpperCase();
     ctx.save();
@@ -327,8 +327,8 @@ function drawFrameTemplateOnCanvas(
     ctx.restore();
   }
 
-  // Bottom-left Brush Script Accent Label (e.g. "Dawuh" / "Lorem")
-  if (frameConfig.scriptLabel.trim()) {
+  // Bottom-left Brush Script Accent Label (hidden on bottom_fade gradient template)
+  if (frameConfig.templateId !== 'bottom_fade' && frameConfig.scriptLabel.trim()) {
     const scriptFontPx = Math.round(22 * u);
     ctx.save();
     const x = canvasWidth * 0.05;
@@ -1723,8 +1723,8 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
       const vw = loadedTopLoopLogoVideo.videoWidth || 1920;
       const vh = loadedTopLoopLogoVideo.videoHeight || 1080;
       const szPct = Math.max(10, Math.min(60, frameConfig.topLogoSizePct ?? 26)) / 100;
-      const rxPct = Math.max(-5, Math.min(70, frameConfig.topLogoXPercent ?? 2)) / 100;
-      const tyPct = Math.max(-5, Math.min(30, frameConfig.topLogoYPercent ?? 0.5)) / 100;
+      const rxPct = Math.max(-10, Math.min(95, frameConfig.topLogoXPercent ?? 2)) / 100;
+      const tyPct = Math.max(-10, Math.min(95, frameConfig.topLogoYPercent ?? 0.5)) / 100;
       const drawW = Math.round(targetWidth * szPct);
       const drawH = Math.round(drawW * (vh / Math.max(1, vw)));
       const drawX = targetWidth - drawW - Math.round(targetWidth * rxPct);

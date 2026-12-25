@@ -3999,8 +3999,8 @@ def render_clip_to_mp4(
             input_idx_counter += 1
             extra_input_args.extend(["-c:v", "libvpx-vp9", "-stream_loop", "-1", "-i", str(loop_logo_path)])
             _sz_pct = max(10.0, min(60.0, float(_fc.get("topLogoSizePct", 26.0) or 26.0))) / 100.0
-            _rx_pct = max(-5.0, min(70.0, float(_fc.get("topLogoXPercent", 2.0) if _fc.get("topLogoXPercent") is not None else 2.0))) / 100.0
-            _ty_pct = max(-5.0, min(30.0, float(_fc.get("topLogoYPercent", 0.5) if _fc.get("topLogoYPercent") is not None else 0.5))) / 100.0
+            _rx_pct = max(-10.0, min(95.0, float(_fc.get("topLogoXPercent", 2.0) if _fc.get("topLogoXPercent") is not None else 2.0))) / 100.0
+            _ty_pct = max(-10.0, min(95.0, float(_fc.get("topLogoYPercent", 0.5) if _fc.get("topLogoYPercent") is not None else 0.5))) / 100.0
             ll_w = int(round(target_w_fc * _sz_pct))
             ll_pad_r = int(round(target_w_fc * _rx_pct))
             ll_pad_t = int(round(target_h_fc * _ty_pct))
