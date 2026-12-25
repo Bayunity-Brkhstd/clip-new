@@ -270,6 +270,14 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
           const t = bounds.top;
           const b = bounds.bottom;
           const barStroke = theme.id === 'bottom_fade' ? 'rgba(255,255,255,0.45)' : theme.accent;
+          const gridBg = theme.id === 'bottom_fade' ? '#070a10' : theme.primaryDark;
+          const gridLineColor =
+            theme.id === 'warm_cream'
+              ? 'rgba(140, 69, 32, 0.14)'
+              : theme.id === 'bottom_fade'
+                ? 'rgba(255, 255, 255, 0.08)'
+                : 'rgba(255, 255, 255, 0.09)';
+          const patternId = `fto-grid-${theme.id}-${aspectRatio}`;
           const cornerLen = 78;
           const padX = 28;
           const padY = 18;
@@ -282,6 +290,21 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
               aria-hidden="true"
               style={{ zIndex: 29 }}
             >
+              <defs>
+                <pattern id={patternId} width="60" height="60" patternUnits="userSpaceOnUse">
+                  <path
+                    d="M 60 0 L 0 0 0 60"
+                    fill="none"
+                    stroke={gridLineColor}
+                    strokeWidth="1.5"
+                  />
+                </pattern>
+              </defs>
+              {/* Full Top & Bottom Minimalist Grid Zones (video window stays completely clear) */}
+              <rect x="0" y="0" width="1080" height={t} fill={gridBg} opacity="0.96" />
+              <rect x="0" y="0" width="1080" height={t} fill={`url(#${patternId})`} />
+              <rect x="0" y={b} width="1080" height={1920 - b} fill={gridBg} opacity="0.96" />
+              <rect x="0" y={b} width="1080" height={1920 - b} fill={`url(#${patternId})`} />
               {/* Soft inner ambient glow framing the video window */}
               <rect
                 x="14"

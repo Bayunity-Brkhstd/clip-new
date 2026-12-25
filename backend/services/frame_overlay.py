@@ -221,6 +221,34 @@ def render_frame_overlay_png(
         t_raw, b_raw = lb_map[ar_norm]
         t_y = int(round(t_raw * sy))
         b_y = int(round(b_raw * sy))
+        # Full Top & Bottom Minimalist Grid Background (video window stays completely clear)
+        grid_layer = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(grid_layer)
+        bg_hex = "#070a10" if template_id == "bottom_fade" else theme["primaryDark"]
+        bg_rgba = _hex_to_rgba(bg_hex, 0.96)
+        gd.rectangle([0, 0, canvas_w, t_y], fill=bg_rgba)
+        gd.rectangle([0, b_y, canvas_w, canvas_h], fill=bg_rgba)
+
+        line_layer = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
+        ld = ImageDraw.Draw(line_layer)
+        grid_line_rgba = (
+            (140, 69, 32, 38)
+            if template_id == "warm_cream"
+            else (255, 255, 255, 22 if template_id == "bottom_fade" else 26)
+        )
+        step_x = max(16, int(round(60 * sx)))
+        step_y = max(16, int(round(60 * sy)))
+        gw = max(1, int(round(1.5 * sx)))
+        for gx in range(0, canvas_w + 1, step_x):
+            ld.line([(gx, 0), (gx, t_y)], fill=grid_line_rgba, width=gw)
+            ld.line([(gx, b_y), (gx, canvas_h)], fill=grid_line_rgba, width=gw)
+        for gy in range(0, t_y + 1, step_y):
+            ld.line([(0, gy), (canvas_w, gy)], fill=grid_line_rgba, width=gw)
+        for gy in range(b_y, canvas_h + 1, step_y):
+            ld.line([(0, gy), (canvas_w, gy)], fill=grid_line_rgba, width=gw)
+        grid_layer = Image.alpha_composite(grid_layer, line_layer)
+        img = Image.alpha_composite(grid_layer, img)
+
         bezel = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
         bd = ImageDraw.Draw(bezel)
         c_main = _hex_to_rgba(bar_hex, 0.92 if template_id != "bottom_fade" else 0.45)

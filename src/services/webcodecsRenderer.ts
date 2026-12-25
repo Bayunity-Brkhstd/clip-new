@@ -276,9 +276,38 @@ function drawFrameTemplateOnCanvas(
     ctx.save();
     ctx.scale(sx, sy);
     const { top: t, bottom: b } = lbBounds;
+    const gridBg = theme.id === 'bottom_fade' ? '#070a10' : theme.primaryDark;
+    const gridLine =
+      theme.id === 'warm_cream'
+        ? 'rgba(140, 69, 32, 0.14)'
+        : theme.id === 'bottom_fade'
+          ? 'rgba(255, 255, 255, 0.08)'
+          : 'rgba(255, 255, 255, 0.09)';
     const cornerLen = 78;
     const padX = 28;
     const padY = 18;
+
+    // Full Top & Bottom Minimalist Grid Zones (video window stays completely clear)
+    ctx.globalAlpha = 0.96;
+    ctx.fillStyle = gridBg;
+    ctx.fillRect(0, 0, 1080, t);
+    ctx.fillRect(0, b, 1080, 1920 - b);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = gridLine;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let x = 0; x <= 1080; x += 60) {
+      ctx.moveTo(x, 0); ctx.lineTo(x, t);
+      ctx.moveTo(x, b); ctx.lineTo(x, 1920);
+    }
+    for (let y = 0; y <= t; y += 60) {
+      ctx.moveTo(0, y); ctx.lineTo(1080, y);
+    }
+    for (let y = b; y <= 1920; y += 60) {
+      ctx.moveTo(0, y); ctx.lineTo(1080, y);
+    }
+    ctx.stroke();
+
     ctx.strokeStyle = barStroke;
     ctx.globalAlpha = 0.72;
     ctx.lineWidth = 2.5;
