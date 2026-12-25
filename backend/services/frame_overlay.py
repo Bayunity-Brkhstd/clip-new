@@ -326,15 +326,15 @@ def render_frame_overlay_png(
     if speaker_text:
         pill_font_px = max(14, int(round(8.5 * u)))
         pill_font = _load_font(["Outfit.ttf", "Poppins.ttf", "arialbd.ttf"], pill_font_px)
-        pad_x = int(round(9 * u))
+        pad_x = int(round(10 * u))
         pad_y = int(round(3.5 * u))
         bbox = draw_main.textbbox((0, 0), speaker_text, font=pill_font)
         text_w = min(bbox[2] - bbox[0], int(canvas_w * 0.72) - pad_x * 2)
         text_h = bbox[3] - bbox[1]
         pill_w = text_w + pad_x * 2
         pill_h = text_h + pad_y * 2 + int(round(2 * u))
-        pill_x = int(canvas_w * 0.045)
-        pill_y = int(canvas_h - canvas_h * 0.069 - pill_h)
+        pill_x = int(canvas_w * 0.05)
+        pill_y = int(canvas_h - canvas_h * 0.066 - pill_h)
 
         border_w = max(2, int(round(1.4 * u)))
         draw_main.rounded_rectangle(
@@ -367,9 +367,9 @@ def render_frame_overlay_png(
         # Subtle dark drop shadow
         s_draw.text((22 - txt_box[0], 22 - txt_box[1]), script_label, font=script_font, fill=(0, 0, 0, 150))
         s_draw.text((20 - txt_box[0], 20 - txt_box[1]), script_label, font=script_font, fill=_hex_to_rgba(theme["scriptColor"], 1.0))
-        s_rot = s_img.rotate(4, expand=True, resample=Image.BICUBIC)
-        paste_x = int(canvas_w * 0.042)
-        paste_y = int(canvas_h - canvas_h * 0.103 - s_rot.height + 24)
+        s_rot = s_img.rotate(3, expand=True, resample=Image.BICUBIC)
+        paste_x = int(canvas_w * 0.058)
+        paste_y = int(canvas_h - canvas_h * 0.119 - s_rot.height + 24)
         img.alpha_composite(s_rot, (max(0, paste_x), max(0, paste_y)))
 
     # Bottom-center uploaded logo image

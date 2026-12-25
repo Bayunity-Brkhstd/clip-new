@@ -403,19 +403,19 @@ function drawFrameTemplateOnCanvas(
   }
 
   // Bottom-left Speaker Name Pill (hidden on bottom_fade gradient template)
-  const speakerBottomPx = canvasHeight * 0.069;
+  const speakerBottomPx = canvasHeight * 0.066;
   if (frameConfig.templateId !== 'bottom_fade' && frameConfig.speakerText.trim()) {
     const pillFontPx = Math.round(8.5 * u);
     const pillText = frameConfig.speakerText.trim().toUpperCase();
     ctx.save();
     ctx.font = `700 ${pillFontPx}px Outfit, Poppins, sans-serif`;
     const maxPillW = canvasWidth * 0.72;
-    const padX = 9 * u;
-    const padY = 3 * u;
+    const padX = 10 * u;
+    const padY = 3.5 * u;
     const textW = Math.min(ctx.measureText(pillText).width, maxPillW - padX * 2);
     const pillW = textW + padX * 2;
     const pillH = pillFontPx + padY * 2;
-    const pillX = canvasWidth * 0.045;
+    const pillX = canvasWidth * 0.05;
     const pillY = canvasHeight - speakerBottomPx - pillH;
 
     ctx.shadowColor = 'rgba(0,0,0,0.45)';
@@ -439,12 +439,12 @@ function drawFrameTemplateOnCanvas(
 
   // Bottom-left Brush Script Accent Label (hidden on bottom_fade gradient template)
   if (frameConfig.templateId !== 'bottom_fade' && frameConfig.scriptLabel.trim()) {
-    const scriptFontPx = Math.round(22 * u);
+    const scriptFontPx = Math.round(21 * u);
     ctx.save();
-    const x = canvasWidth * 0.05;
-    const y = canvasHeight - canvasHeight * 0.106;
+    const x = canvasWidth * 0.06;
+    const y = canvasHeight - canvasHeight * 0.119;
     ctx.translate(x, y);
-    ctx.rotate((-4 * Math.PI) / 180);
+    ctx.rotate((-3 * Math.PI) / 180);
     ctx.font = `400 ${scriptFontPx}px Yellowtail, Pacifico, cursive`;
     ctx.fillStyle = theme.scriptColor;
     ctx.textAlign = 'left';
