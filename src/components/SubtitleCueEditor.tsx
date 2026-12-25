@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { SubtitleCue } from '../types';
 import { formatTimecode, parseTimecode, splitCue, deleteCue, addCue, deoverlapCues } from '../utils/subtitleUtils';
+import { hasArabicText } from '../services/captionUtils';
 
 export interface SubtitleCueEditorProps {
   cues: SubtitleCue[];
@@ -239,10 +240,14 @@ export const SubtitleCueEditor: React.FC<SubtitleCueEditorProps> = ({
                 <textarea
                   className="cue-text-input"
                   value={cue.text}
+                  dir={hasArabicText(cue.text) ? 'rtl' : 'ltr'}
                   rows={cue.text.includes('\n') ? 2 : 1}
                   style={{
                     height: cue.text.includes('\n') ? '46px' : '32px',
                     lineHeight: '1.35',
+                    fontFamily: hasArabicText(cue.text) ? '"Noto Naskh Arabic", sans-serif' : undefined,
+                    fontSize: hasArabicText(cue.text) ? '0.96rem' : undefined,
+                    letterSpacing: hasArabicText(cue.text) ? '0' : undefined,
                   }}
                   onChange={e => {
                     const val = e.target.value;

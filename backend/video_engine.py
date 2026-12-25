@@ -1869,6 +1869,22 @@ def download_full_raw_video(
     raise RuntimeError("Failed to download raw video. Please check your cookies or network connection.")
 
 
+_ARABIC_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
+
+
+def _has_arabic_text(text: str) -> bool:
+    return bool(text and _ARABIC_RE.search(text))
+
+
+def _wrap_ass_rtl_arabic(ass_text: str, is_arabic: bool) -> Tuple[str, str]:
+    """Return (font_override_tag, wrapped_text) for Arabic RTL subtitles in libass."""
+    if not is_arabic:
+        return "", ass_text
+    # \fnNoto Naskh Arabic uses the bundled NotoNaskhArabic-VariableFont_wght.ttf
+    # Unicode RLE (\u202B) ... PDF (\u202C) forces right-to-left reading/layout order in HarfBuzz/libass
+    return r"\fnNoto Naskh Arabic\b1", f"\u202B{ass_text}\u202C"
+
+
 def clean_caption_text(text: str) -> str:
     """
     Cleans transcripted subtitle/caption text by:
@@ -1886,9 +1902,9 @@ def clean_caption_text(text: str) -> str:
     # 3. Strip leading and trailing ellipses / periods (e.g. "...Stroavirus..." -> "Stroavirus")
     t = re.sub(r'^\s*[\.\,\…\:\;]+\s*', '', t)
     t = re.sub(r'\s*[\.\,\…\:\;]+\s*$', '', t)
-    # 4. Remove all symbols except . , % & $ ? (keep letters, digits, whitespace, . , % & $ ?)
+    # 4. Remove all symbols except . , % & $ ? (keep letters, digits, Arabic + harakat, whitespace, . , % & $ ?)
     # Note: in Python regex \w includes '_', so we explicitly eliminate '_'
-    t = re.sub(r'[^\w\s.,%&$?]|_', '', t)
+    t = re.sub(r'[^\w\s.,%&$?\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]|_', '', t)
     # 5. Collapse multiple spaces and trim
     t = re.sub(r'\s+', ' ', t).strip()
     # If the string consists purely of punctuation, clear it
@@ -3017,15 +3033,18 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             total_cue_dur = et - st
 
             if style_preset == "clean_minimal" or num_words == 1:
+                cue_is_ar = _has_arabic_text(" ".join(raw_lines))
                 formatted_lines = [
-                    " ".join([escape_ass_text(apply_text_case(w, text_case)) for w in lw])
+                    " ".join([escape_ass_text(w if _has_arabic_text(w) else apply_text_case(w, text_case)) for w in lw])
                     for lw in lines_words
                 ]
                 styled_text = r"\N".join(formatted_lines)
+                ar_tag, styled_text = _wrap_ass_rtl_arabic(styled_text, cue_is_ar)
                 events.append(
-                    f"Dialogue: 0,{format_ass_timestamp(st)},{format_ass_timestamp(et)},SubStyle,,0,0,0,,{{\\q2\\an{sub_align}\\pos({center_x},{sub_y})}}{styled_text}"
+                    f"Dialogue: 0,{format_ass_timestamp(st)},{format_ass_timestamp(et)},SubStyle,,0,0,0,,{{\\q2\\an{sub_align}\\pos({center_x},{sub_y}){ar_tag}}}{styled_text}"
                 )
             else:
+                cue_is_ar = _has_arabic_text(" ".join(raw_lines))
                 slice_dur = total_cue_dur / num_words
                 time_slices = [
                     (st + (w_i * slice_dur), st + ((w_i + 1) * slice_dur) if w_i < num_words - 1 else et)
@@ -3039,7 +3058,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     for l_idx, lw in enumerate(lines_words):
                         line_parts = []
                         for w in lw:
-                            w_txt = escape_ass_text(apply_text_case(w, text_case))
+                            w_txt = escape_ass_text(w if _has_arabic_text(w) else apply_text_case(w, text_case))
                             if word_cursor == active_idx:
                                 line_parts.append(r"{\c" + highlight_color + r"\3c" + outline_color + r"}" + w_txt + r"{\c" + primary_color + r"\3c" + outline_color + r"}")
                             else:
@@ -3047,8 +3066,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                             word_cursor += 1
                         formatted_lines.append(" ".join(line_parts))
                     styled_line = r"\N".join(formatted_lines)
+                    ar_tag, styled_line = _wrap_ass_rtl_arabic(styled_line, cue_is_ar)
                     events.append(
-                        f"Dialogue: 0,{format_ass_timestamp(w_start)},{format_ass_timestamp(w_end)},SubStyle,,0,0,0,,{{\\q2\\an{sub_align}\\pos({center_x},{sub_y})}}{styled_line}"
+                        f"Dialogue: 0,{format_ass_timestamp(w_start)},{format_ass_timestamp(w_end)},SubStyle,,0,0,0,,{{\\q2\\an{sub_align}\\pos({center_x},{sub_y}){ar_tag}}}{styled_line}"
                     )
     elif words and style_preset != "none":
         # Step A: Sanitize and sort all word timestamps
@@ -3232,16 +3252,20 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         line_parts.append(w_txt)
 
                 styled_line = " ".join(line_parts)
+                chunk_is_ar = _has_arabic_text(" ".join(item["word_text"] for item in chunk))
+                ar_tag, styled_line = _wrap_ass_rtl_arabic(styled_line, chunk_is_ar)
                 # Lock position to sub_y with \q2\an{sub_align}\pos(center_x, sub_y)
                 events.append(
-                    f"Dialogue: 0,{format_ass_timestamp(w_start)},{format_ass_timestamp(w_end)},SubStyle,,0,0,0,,{{\\q2\\an{sub_align}\\pos({center_x},{sub_y})}}{styled_line}"
+                    f"Dialogue: 0,{format_ass_timestamp(w_start)},{format_ass_timestamp(w_end)},SubStyle,,0,0,0,,{{\\q2\\an{sub_align}\\pos({center_x},{sub_y}){ar_tag}}}{styled_line}"
                 )
 
             # Keep caption text visible during natural speech pauses until next chunk starts
             if idle_slice and idle_slice[1] > idle_slice[0]:
                 unhighlighted_tail = " ".join(item["word_text"] for item in chunk)
+                chunk_is_ar = _has_arabic_text(unhighlighted_tail)
+                ar_tag, unhighlighted_tail = _wrap_ass_rtl_arabic(unhighlighted_tail, chunk_is_ar)
                 events.append(
-                    f"Dialogue: 0,{format_ass_timestamp(idle_slice[0])},{format_ass_timestamp(idle_slice[1])},SubStyle,,0,0,0,,{{\\q2\\an{sub_align}\\pos({center_x},{sub_y})}}{unhighlighted_tail}"
+                    f"Dialogue: 0,{format_ass_timestamp(idle_slice[0])},{format_ass_timestamp(idle_slice[1])},SubStyle,,0,0,0,,{{\\q2\\an{sub_align}\\pos({center_x},{sub_y}){ar_tag}}}{unhighlighted_tail}"
                 )
 
     ass_content = ass_header + "\n".join(events) + "\n"

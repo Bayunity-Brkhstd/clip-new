@@ -47,7 +47,7 @@ import type {
   FontItem,
   TranscriptLine,
 } from '../types';
-import { getFontWeightForFamily, getFontFamilyWithFallback, wrapTitleSmart } from '../services/captionUtils';
+import { getFontWeightForFamily, getFontFamilyWithFallback, wrapTitleSmart, hasArabicText } from '../services/captionUtils';
 import { SubtitleCueEditor } from './SubtitleCueEditor';
 import { TitleAnimationStudio } from './TitleAnimationStudio';
 import { FrameTemplateStudio } from './FrameTemplateStudio';
@@ -5634,61 +5634,76 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                       pointerEvents: 'none',
                     }}
                   >
-                    <span
-                      className="wireframe-caption-text"
-                      style={{
-                        fontFamily: getFontFamilyWithFallback(captionFont),
-                        fontSize: (() => {
-                          const scale = isLandscape ? (320 / 1920) : (320 / 1080);
-                          const px = Math.round(fontSizePx * scale);
-                          const minPx = 4;
-                          return `${Math.max(minPx, px)}px`;
-                        })(),
-                        fontWeight: getFontWeightForFamily(captionFont) as any,
-                        letterSpacing: '0.03em',
-                        textAlign: 'center',
-                        textShadow: '0 0 2px #000, 0 1px 3px rgba(0,0,0,0.95), 0 0 5px rgba(0,0,0,0.8)',
-                        display: 'inline-block',
-                      }}
-                    >
-                      {activeCaption ? (
-                        activeCaption.chunk.words.map((w, idx) => {
-                          const isActive = idx === activeCaption.activeWordIndex;
-                          const currentStyle = CAPTION_STYLE_CONFIG[captionStyle] || CAPTION_STYLE_CONFIG.viral_pop;
-                          const color = isActive ? currentStyle.highlight : '#ffffff';
-                          return (
-                            <React.Fragment key={idx}>
-                              {idx > 0 && (w.lineBreakBefore ? <br /> : ' ')}
-                              <span
-                                style={{
-                                  color,
-                                  transform: isActive ? 'scale(1.08)' : 'scale(1)',
-                                  display: 'inline-block',
-                                  transition: 'transform 0.08s ease, color 0.08s ease',
-                                  textShadow: isActive
-                                    ? `0 0 3px #000, 0 1px 4px rgba(0,0,0,0.95), 0 0 8px ${currentStyle.highlight}88`
-                                    : '0 0 2px #000, 0 1px 3px rgba(0,0,0,0.95), 0 0 5px rgba(0,0,0,0.8)',
-                                }}
-                              >
-                                {applyLetterCase(w.text, textCase)}
-                              </span>
-                            </React.Fragment>
-                          );
-                        })
-                      ) : isPlaying ? (
-                        null
-                      ) : (
-                        (() => {
-                          const currentStyle = CAPTION_STYLE_CONFIG[captionStyle] || CAPTION_STYLE_CONFIG.viral_pop;
-                          return (
-                            <>
-                              <span style={{ color: '#ffffff' }}>{applyLetterCase(currentStyle.sample[0], textCase)}</span>{' '}
-                              <span style={{ color: currentStyle.highlight }}>{applyLetterCase(currentStyle.sample[1], textCase)}</span>
-                            </>
-                          );
-                        })()
-                      )}
-                    </span>
+                    {(() => {
+                      const activeChunkText = activeCaption ? activeCaption.chunk.words.map(w => w.text).join(' ') : '';
+                      const isArabicChunk = hasArabicText(activeChunkText);
+                      return (
+                        <span
+                          className="wireframe-caption-text"
+                          dir={isArabicChunk ? 'rtl' : 'ltr'}
+                          style={{
+                            fontFamily: isArabicChunk
+                              ? `"Noto Naskh Arabic", ${getFontFamilyWithFallback(captionFont)}`
+                              : getFontFamilyWithFallback(captionFont),
+                            fontSize: (() => {
+                              const scale = isLandscape ? (320 / 1920) : (320 / 1080);
+                              const px = Math.round(fontSizePx * scale * (isArabicChunk ? 1.12 : 1.0));
+                              const minPx = 4;
+                              return `${Math.max(minPx, px)}px`;
+                            })(),
+                            fontWeight: isArabicChunk ? 700 : (getFontWeightForFamily(captionFont) as any),
+                            letterSpacing: isArabicChunk ? '0' : '0.03em',
+                            unicodeBidi: isArabicChunk ? 'plaintext' : undefined,
+                            textAlign: 'center',
+                            lineHeight: isArabicChunk ? 1.38 : undefined,
+                            textShadow: '0 0 2px #000, 0 1px 3px rgba(0,0,0,0.95), 0 0 5px rgba(0,0,0,0.8)',
+                            display: 'inline-block',
+                          }}
+                        >
+                          {activeCaption ? (
+                            activeCaption.chunk.words.map((w, idx) => {
+                              const isActive = idx === activeCaption.activeWordIndex;
+                              const currentStyle = CAPTION_STYLE_CONFIG[captionStyle] || CAPTION_STYLE_CONFIG.viral_pop;
+                              const color = isActive ? currentStyle.highlight : '#ffffff';
+                              const wordIsArabic = hasArabicText(w.text);
+                              return (
+                                <React.Fragment key={idx}>
+                                  {idx > 0 && (w.lineBreakBefore ? <br /> : ' ')}
+                                  <span
+                                    dir={wordIsArabic ? 'rtl' : undefined}
+                                    style={{
+                                      color,
+                                      fontFamily: wordIsArabic ? '"Noto Naskh Arabic", sans-serif' : undefined,
+                                      letterSpacing: wordIsArabic ? '0' : undefined,
+                                      transform: isActive ? 'scale(1.08)' : 'scale(1)',
+                                      display: 'inline-block',
+                                      transition: 'transform 0.08s ease, color 0.08s ease',
+                                      textShadow: isActive
+                                        ? `0 0 3px #000, 0 1px 4px rgba(0,0,0,0.95), 0 0 8px ${currentStyle.highlight}88`
+                                        : '0 0 2px #000, 0 1px 3px rgba(0,0,0,0.95), 0 0 5px rgba(0,0,0,0.8)',
+                                    }}
+                                  >
+                                    {wordIsArabic ? w.text : applyLetterCase(w.text, textCase)}
+                                  </span>
+                                </React.Fragment>
+                              );
+                            })
+                          ) : isPlaying ? (
+                            null
+                          ) : (
+                            (() => {
+                              const currentStyle = CAPTION_STYLE_CONFIG[captionStyle] || CAPTION_STYLE_CONFIG.viral_pop;
+                              return (
+                                <>
+                                  <span style={{ color: '#ffffff' }}>{applyLetterCase(currentStyle.sample[0], textCase)}</span>{' '}
+                                  <span style={{ color: currentStyle.highlight }}>{applyLetterCase(currentStyle.sample[1], textCase)}</span>
+                                </>
+                              );
+                            })()
+                          )}
+                        </span>
+                      );
+                    })()}
                   </div>
                 )}
 

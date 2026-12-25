@@ -38,3 +38,12 @@
 
 /* Creator / Dakwah Frame Templates */
 @import "./styles/frame-templates.css";
+
+/* Bundled Arabic Font (auto-activated for Arabic subtitles with RTL animation) */
+@font-face {
+  font-family: "Noto Naskh Arabic";
+  src: url("/fonts/NotoNaskhArabic-VariableFont_wght.ttf") format("truetype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}

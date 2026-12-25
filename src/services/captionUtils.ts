@@ -23,6 +23,13 @@ export const CAPTION_STYLE_CONFIG: Record<CaptionStyle, { highlight: string; sam
   none: { highlight: '#FFFFFF', sample: ['', ''] },
 };
 
+export const ARABIC_TEXT_REGEX = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
+export function hasArabicText(text?: string | null): boolean {
+  if (!text) return false;
+  return ARABIC_TEXT_REGEX.test(text);
+}
+
 export function cleanCaptionText(text: string): string {
   if (!text) return '';
   return text
@@ -35,7 +42,7 @@ export function cleanCaptionText(text: string): string {
     .replace(/\b(laughter|applause|music|cheering|snickering|giggle|cough)\b/gi, ' ')
     .replace(/^\s*[\.,…:;]+\s*/, '')
     .replace(/\s*[\.,…:;]+\s*$/, '')
-    .replace(/[^\w\s.,%&$?]|_/g, '')
+    .replace(/[^\w\s.,%&$?\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]|_/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }

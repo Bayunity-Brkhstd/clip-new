@@ -1,5 +1,5 @@
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
-import { CAPTION_STYLE_CONFIG, applyLetterCase, getFontWeightForFamily, getFontFamilyWithFallback, wrapTitleSmart } from './captionUtils';
+import { CAPTION_STYLE_CONFIG, applyLetterCase, getFontWeightForFamily, getFontFamilyWithFallback, wrapTitleSmart, hasArabicText } from './captionUtils';
 import type { CaptionChunk } from './captionUtils';
 import type { CaptionStyle, SubtitlePositionMode, TitleAnimationOption, TitleBoxStyleOption, VideoEffectsConfig } from '../types';
 import { FRAME_TEMPLATE_THEMES, type FrameTemplateConfig } from '../components/FrameTemplateOverlay';
@@ -662,15 +662,23 @@ function drawCaptionsOnCanvas(
     wordProgress = 1.0;
   }
 
-  // 3. Compute position and font sizing
+  // 3. Compute position and font sizing (auto-switch to Noto Naskh Arabic + RTL when Arabic detected)
+  const chunkRawText = activeChunk.words.map(w => w.text).join(' ');
+  const isArabicLine = hasArabicText(chunkRawText);
   const scaleFactor = canvasWidth / 1080;
-  const fontSize = Math.max(26, Math.round(baseFontSizePx * scaleFactor));
-  const fontStr = `${getFontWeightForFamily(fontFamily)} ${fontSize}px ${getFontFamilyWithFallback(fontFamily)}`;
+  const fontSize = Math.max(26, Math.round(baseFontSizePx * scaleFactor * (isArabicLine ? 1.12 : 1.0)));
+  const effectiveFontFamily = isArabicLine
+    ? `"Noto Naskh Arabic", ${getFontFamilyWithFallback(fontFamily)}`
+    : getFontFamilyWithFallback(fontFamily);
+  const fontStr = `${isArabicLine ? '700' : getFontWeightForFamily(fontFamily)} ${fontSize}px ${effectiveFontFamily}`;
 
   ctx.save();
   ctx.font = fontStr;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  if ('direction' in ctx) {
+    (ctx as any).direction = isArabicLine ? 'rtl' : 'ltr';
+  }
 
   let subY: number;
   if (positionMode === 'center') {
@@ -681,18 +689,25 @@ function drawCaptionsOnCanvas(
   const centerX = canvasWidth / 2;
 
   // 4. Measure words to horizontally center the line
-  const formattedWords = activeChunk.words.map(w => applyLetterCase(w.text, textCase));
+  const formattedWords = activeChunk.words.map(w =>
+    hasArabicText(w.text) ? w.text : applyLetterCase(w.text, textCase)
+  );
   const spaceWidth = ctx.measureText(' ').width;
   const wordMetrics = formattedWords.map(txt => ctx.measureText(txt).width);
   const totalLineWidth = wordMetrics.reduce((a, b) => a + b, 0) + (formattedWords.length - 1) * spaceWidth;
 
-  let currentX = centerX - (totalLineWidth / 2);
+  // RTL: start on the right edge and step leftward so Arabic animates naturally right-to-left
+  let currentX = isArabicLine
+    ? centerX + (totalLineWidth / 2)
+    : centerX - (totalLineWidth / 2);
 
   // 5. Draw each word with bouncing pop scale on the active word
   for (let i = 0; i < formattedWords.length; i++) {
     const wordText = formattedWords[i];
     const wordWidth = wordMetrics[i];
-    const wordCenterX = currentX + (wordWidth / 2);
+    const wordCenterX = isArabicLine
+      ? currentX - (wordWidth / 2)
+      : currentX + (wordWidth / 2);
     const isActive = (i === activeWordIdx);
 
     // Calculate bouncing pop animation matching the preview
@@ -734,7 +749,11 @@ function drawCaptionsOnCanvas(
 
     ctx.restore();
 
-    currentX += wordWidth + spaceWidth;
+    if (isArabicLine) {
+      currentX -= wordWidth + spaceWidth;
+    } else {
+      currentX += wordWidth + spaceWidth;
+    }
   }
 
   ctx.restore();
@@ -1090,6 +1109,15 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     }
   } catch {
     // ignore
+  }
+
+  // Ensure bundled Arabic font is loaded when Arabic subtitles are present
+  if (typeof document !== 'undefined' && document.fonts && captionChunks?.some(c => c.words.some(w => hasArabicText(w.text)))) {
+    try {
+      await document.fonts.load('700 48px "Noto Naskh Arabic"');
+    } catch {
+      // ignore font load error
+    }
   }
 
   // Preload Frame Template bottom-center logo image (if uploaded)
