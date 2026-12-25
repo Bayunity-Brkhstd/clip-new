@@ -331,8 +331,8 @@ def render_frame_overlay_png(
     # Speaker Name Pill (centered gold badge straddling bottom border for 1:1, 4:3, 16:9; bottom-left pill+script for 9:16/landscape)
     speaker_text = "" if template_id == "bottom_fade" else str(frame_config.get("speakerText") or "").strip().upper()
     if ar_norm in lb_map:
-        _, b_raw = lb_map[ar_norm]
         if speaker_text:
+            _, b_raw = lb_map[ar_norm]
             pill_label = f"- {speaker_text} -"
             pill_font_px = max(16, int(round(9.5 * u)))
             pill_font = _load_font(["Outfit.ttf", "Poppins.ttf", "arialbd.ttf"], pill_font_px)
@@ -359,24 +359,6 @@ def render_frame_overlay_png(
                 font=pill_font,
                 fill=(15, 23, 42, 255),
             )
-        script_label = "" if template_id == "bottom_fade" else str(frame_config.get("scriptLabel") or "").strip()
-        if script_label:
-            script_font_px = max(22, int(round(16.5 * u)))
-            script_font = _load_font(
-                ["Yellowtail.ttf", "Pacifico.ttf", "segoesc.ttf", "BRUSHSCI.TTF", "SCRIPTBL.TTF", "Outfit.ttf"],
-                script_font_px,
-            )
-            txt_box = draw_main.textbbox((0, 0), script_label, font=script_font)
-            tw = (txt_box[2] - txt_box[0]) + 40
-            th = (txt_box[3] - txt_box[1]) + 40
-            s_img = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
-            s_draw = ImageDraw.Draw(s_img)
-            s_draw.text((22 - txt_box[0], 22 - txt_box[1]), script_label, font=script_font, fill=(0, 0, 0, 185))
-            s_draw.text((20 - txt_box[0], 20 - txt_box[1]), script_label, font=script_font, fill=_hex_to_rgba(theme["scriptColor"], 1.0))
-            s_rot = s_img.rotate(3, expand=True, resample=Image.BICUBIC)
-            paste_x = (canvas_w - s_rot.width) // 2
-            paste_y = int(round(b_raw * sy - 20 * u - s_rot.height / 2))
-            img.alpha_composite(s_rot, (max(0, paste_x), max(0, paste_y)))
     else:
         if speaker_text:
             pill_font_px = max(14, int(round(8.5 * u)))

@@ -455,49 +455,28 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
       {(() => {
         const bounds = getLetterboxBounds(aspectRatio);
         if (bounds) {
-          if (config.templateId === 'bottom_fade') return null;
+          if (config.templateId === 'bottom_fade' || !config.speakerText.trim()) return null;
           const topPct = (bounds.bottom / 1920) * 100;
           return (
-            <>
-              {config.scriptLabel.trim() && (
-                <div
-                  className="fto-script-label"
-                  style={{
-                    left: '50%',
-                    bottom: 'auto',
-                    top: `calc(${topPct}% - calc(var(--fto-scale, 1) * 20px))`,
-                    transform: 'translate(-50%, -50%) rotate(-3deg)',
-                    fontSize: `calc(var(--fto-scale, 1) * 16.5px)`,
-                    color: theme.scriptColor,
-                    textShadow: '0 2px 10px rgba(0, 0, 0, 0.72), 0 0 4px rgba(0, 0, 0, 0.5)',
-                    zIndex: 34,
-                  }}
-                >
-                  {config.scriptLabel}
-                </div>
-              )}
-              {config.speakerText.trim() && (
-                <div
-                  className="fto-speaker-pill"
-                  style={{
-                    left: '50%',
-                    bottom: 'auto',
-                    top: `${topPct}%`,
-                    transform: 'translate(-50%, -50%)',
-                    background: theme.accent,
-                    color: '#0f172a',
-                    border: `calc(var(--fto-scale, 1) * 1.4px) solid ${theme.primaryDark}`,
-                    padding: `calc(var(--fto-scale, 1) * 4.5px) calc(var(--fto-scale, 1) * 14px)`,
-                    fontSize: `calc(var(--fto-scale, 1) * 9.5px)`,
-                    fontWeight: 800,
-                    boxShadow: '0 6px 18px rgba(0, 0, 0, 0.45)',
-                    zIndex: 33,
-                  }}
-                >
-                  - {config.speakerText.trim()} -
-                </div>
-              )}
-            </>
+            <div
+              className="fto-speaker-pill"
+              style={{
+                left: '50%',
+                bottom: 'auto',
+                top: `${topPct}%`,
+                transform: 'translate(-50%, -50%)',
+                background: theme.accent,
+                color: '#0f172a',
+                border: `calc(var(--fto-scale, 1) * 1.4px) solid ${theme.primaryDark}`,
+                padding: `calc(var(--fto-scale, 1) * 4.5px) calc(var(--fto-scale, 1) * 14px)`,
+                fontSize: `calc(var(--fto-scale, 1) * 9.5px)`,
+                fontWeight: 800,
+                boxShadow: '0 6px 18px rgba(0, 0, 0, 0.45)',
+                zIndex: 33,
+              }}
+            >
+              - {config.speakerText.trim()} -
+            </div>
           );
         }
         return (
