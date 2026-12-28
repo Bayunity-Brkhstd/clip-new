@@ -14,7 +14,19 @@ import {
   FileCode,
   Play,
   Pause,
-  DownloadCloud
+  DownloadCloud,
+  Maximize2,
+  LayoutGrid,
+  Type,
+  Subtitles,
+  Scissors,
+  Frame,
+  SlidersHorizontal,
+  Zap,
+  Volume2,
+  Sparkles,
+  Layers,
+  Cpu
 } from 'lucide-react';
 import { useLanguage } from '../locales';
 import { resilientFetch } from '../utils/api';
@@ -49,8 +61,11 @@ import type {
 } from '../types';
 import { getFontWeightForFamily, getFontFamilyWithFallback, wrapTitleSmart, hasArabicText } from '../services/captionUtils';
 import { SubtitleCueEditor } from './SubtitleCueEditor';
-import { TitleAnimationStudio } from './TitleAnimationStudio';
+import { TitleAnimationStudio, TITLE_ANIMATION_TEMPLATES } from './TitleAnimationStudio';
+import { TypewriterCursorText } from './TypewriterCursorText';
+import { CONCAT_TEXT_PRESETS, CONCAT_FONTS, VIRAL_TITLE_CARDS } from '../data/concatTextPresets';
 import { FrameTemplateStudio } from './FrameTemplateStudio';
+import { StickerLogoStudio } from './StickerLogoStudio';
 import {
   DEFAULT_FRAME_TEMPLATE_CONFIG,
   FrameTemplateOverlay,
@@ -179,7 +194,7 @@ const ClipRenderErrorBox: React.FC<{ errorMessage: string; t: any; onRetry?: () 
         padding: '0.55rem 0.75rem',
         background: 'rgba(255, 30, 39, 0.12)',
         border: '1px solid #ff1e27',
-        borderRadius: 0,
+        borderRadius: 8,
         fontSize: '0.72rem',
         color: '#fca5a5',
         display: 'flex',
@@ -206,7 +221,7 @@ const ClipRenderErrorBox: React.FC<{ errorMessage: string; t: any; onRetry?: () 
               style={{
                 background: 'linear-gradient(135deg, #f59e0b, #d97706)',
                 border: '1px solid rgba(245, 158, 11, 0.6)',
-                borderRadius: 0,
+                borderRadius: 8,
                 color: '#ffffff',
                 fontSize: '0.65rem',
                 padding: '2px 8px',
@@ -230,7 +245,7 @@ const ClipRenderErrorBox: React.FC<{ errorMessage: string; t: any; onRetry?: () 
             style={{
               background: copied ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255, 255, 255, 0.08)',
               border: `1px solid ${copied ? 'rgba(16, 185, 129, 0.4)' : 'rgba(255, 255, 255, 0.15)'}`,
-              borderRadius: 0,
+              borderRadius: 8,
               color: copied ? '#34d399' : '#e2e8f0',
               fontSize: '0.65rem',
               padding: '2px 7px',
@@ -499,6 +514,9 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
   const [subtitleSource, setSubtitleSource] = useState<'whisper' | 'captions'>(() => getSavedStudioPreferences().subtitleSource ?? DEFAULT_STUDIO_PREFS.subtitleSource ?? 'whisper');
   const [customClipCues, setCustomClipCues] = useState<Record<string, SubtitleCue[]>>({});
   const [showCueEditor, setShowCueEditor] = useState<boolean>(false);
+  const [animDockTab, setAnimDockTab] = useState<'none' | 'anim' | 'templates' | 'style'>('none');
+  const [activeTitlePresetId, setActiveTitlePresetId] = useState<string>('');
+  const [showSpecsPopover, setShowSpecsPopover] = useState<boolean>(false);
   // CapCut-style Title Animation & Timeline Crop Mode (disables subtitles & SEO when active)
   const [titleAnimationMode, setTitleAnimationMode] = useState<boolean>(false);
   const [titleAnimation, setTitleAnimation] = useState<TitleAnimationOption>('pop_bounce');
@@ -512,6 +530,13 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
   const [titleMaxWidthPct, setTitleMaxWidthPct] = useState<number>(88);
   const [previewTitleAnimKey, setPreviewTitleAnimKey] = useState<number>(0);
   const [customClipRanges, setCustomClipRanges] = useState<Record<string, { start: number; end: number }>>({});
+  const [whisperExtendLoading, setWhisperExtendLoading] = useState<boolean>(false);
+  const [whisperExtendText, setWhisperExtendText] = useState<string>('');
+  const [whisperExtendDoneText, setWhisperExtendDoneText] = useState<string>('');
+  const [whisperExtendDelta, setWhisperExtendDelta] = useState<number>(0);
+  const [whisperExtendSide, setWhisperExtendSide] = useState<'left' | 'right' | 'both' | null>(null);
+  const whisperExtendTimerRef = useRef<number | null>(null);
+  const whisperDoneTimerRef = useRef<number | null>(null);
   const [frameConfig, setFrameConfig] = useState<FrameTemplateConfig>(DEFAULT_FRAME_TEMPLATE_CONFIG);
   const [videoEffects, setVideoEffects] = useState<VideoEffectsConfig>(DEFAULT_VIDEO_EFFECTS_CONFIG);
   const [lowRamMode, setLowRamMode] = useState<boolean>(() => {
@@ -786,17 +811,17 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
       return customChunks.sort((a, b) => a.start - b.start);
     }
 
-    const clipStart = baseClipStart;
-    const clipEnd = baseClipEnd;
+    const effStart = _activeCustomRange ? _activeCustomRange.start : baseClipStart;
+    const effEnd = _activeCustomRange ? _activeCustomRange.end : baseClipEnd;
 
     const allWords: CaptionWord[] = [];
 
-    // 1. Primary: Extract from timestamped transcript lines
+    // 1. Primary: Extract from timestamped transcript lines (uses extended/cropped range)
     if (transcript && transcript.length > 0) {
       const relevantLines = transcript.filter(line => {
         const lStart = line.start;
         const lEnd = (typeof line.end === 'number' && line.end > lStart) ? line.end : (lStart + ((line as any).duration || 2.0));
-        return lEnd >= clipStart - 0.5 && lStart <= clipEnd + 0.5;
+        return lEnd >= effStart - 0.5 && lStart <= effEnd + 0.5;
       });
 
       for (const line of relevantLines) {
@@ -906,7 +931,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
     }
 
     return chunks;
-  }, [transcript, currentPreviewClip, customClipCues]);
+  }, [transcript, currentPreviewClip, customClipCues, _activeCustomRange]);
 
   // Compute active chunk and word index for currentTime with user-adjustable sync offset
   const activeCaption = useMemo(() => {
@@ -2138,8 +2163,13 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
       titleMaxWidthPct,
       disableSeo: false,
       lowRamMode,
-      // Creator / Quote Frame Template Overlay
-      frameConfig: frameConfig.templateId !== 'none' ? frameConfig : undefined,
+      // Creator / Quote Frame Template Overlay & Standalone WebM Sticker
+      frameConfig:
+        frameConfig.templateId !== 'none' ||
+        frameConfig.topLogoEnabled !== false ||
+        Boolean(frameConfig.bottomCenterImageUrl)
+          ? frameConfig
+          : undefined,
       // Video Effects (strictly above video, below frame/subtitle/title/watermark)
       videoEffects: hasActiveVideoEffects(videoEffects) ? videoEffects : undefined,
     });
@@ -2153,7 +2183,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
           <div>
             <div className="studio-title-badge-row">
               <h2 className="studio-main-heading" style={{ fontSize: '1.4rem', fontFamily: 'var(--font-mono)', fontWeight: 800 }}>
-                <span style={{ color: '#ff00ff' }}>&gt;_</span> {t.studio.heading}
+                <span style={{ color: '#3b82f6' }}>&gt;_</span> {t.studio.heading}
               </h2>
             </div>
             <p className="studio-subtext">
@@ -2173,12 +2203,12 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                 fontSize: '0.78rem',
                 fontWeight: 700,
                 fontFamily: 'var(--font-mono)',
-                background: 'rgba(255, 0, 255, 0.12)',
-                border: '1px solid #ff00ff',
-                color: '#ff00ff',
-                boxShadow: '0 0 10px rgba(255, 0, 255, 0.25)',
+                background: 'rgba(59, 130, 246, 0.12)',
+                border: '1px solid #3b82f6',
+                color: '#3b82f6',
+                boxShadow: '0 0 10px rgba(59, 130, 246, 0.25)',
                 cursor: 'pointer',
-                borderRadius: 0,
+                borderRadius: 8,
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.4rem'
@@ -2197,7 +2227,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
               alignItems: 'center',
               gap: '0.4rem',
               padding: '0.45rem 0.85rem',
-              borderRadius: 0,
+              borderRadius: 8,
               fontSize: '0.78rem',
               fontWeight: 700,
               fontFamily: 'var(--font-mono)',
@@ -2248,59 +2278,164 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
         </div>
       </div>
 
-      {/* Main Studio Grid: Controls (Left) + Real Image Live Preview (Right) */}
-      <div className="studio-workspace-grid">
-        {/* Left Column: Interactive Controls */}
+      {/* Main Studio Grid: Side Menu (Left) + Active Settings Page (Middle) + Live Preview (Right) */}
+      <div
+        className={`studio-workspace-grid ${
+          (showCueEditor && activeStudioMenu === 'subtitles' && currentPreviewClip) ||
+          (animDockTab !== 'none' && activeStudioMenu === 'anim')
+            ? 'cue-dock-open'
+            : ''
+        }`}
+      >
+        {/* Left Side Panel: Modern Dashboard Sidebar Navigation */}
+        <aside className="studio-menu-box-wrap studio-side-nav" aria-label="Menu Pengaturan Studio">
+          <div className="studio-side-nav-header">
+            <div className="studio-side-nav-brand">
+              <Layers size={14} className="studio-side-nav-brand-icon" />
+              <span>Studio</span>
+            </div>
+            <button
+              type="button"
+              className={`studio-menu-all-btn ${showAllStudioPanels ? 'active' : ''}`}
+              onClick={() => setShowAllStudioPanels(v => !v)}
+              title={showAllStudioPanels ? 'Tampilkan satu menu saja' : 'Tampilkan semua pengaturan'}
+            >
+              {showAllStudioPanels ? 'Single' : 'Semua'}
+            </button>
+          </div>
+
+          <nav className="studio-side-nav-groups">
+            {[
+              {
+                section: 'Visual',
+                items: [
+                  { id: 'canvas', label: 'Kanvas', icon: Maximize2, badge: aspectRatio.replace('_landscape', ' L'), isOn: false },
+                  { id: 'facecam', label: 'Tata Letak', icon: LayoutGrid, badge: streamerPreset === 'dual_face' ? '2 Orang' : streamerPreset === 'split_top_cam' ? 'Split' : streamerPreset === 'pip_corner' ? 'PIP' : 'Std', isOn: streamerPreset === 'dual_face' || streamerPreset === 'split_top_cam' || streamerPreset === 'pip_corner' },
+                  { id: 'title', label: 'Judul Hook', icon: Type, badge: titlePosition === 'none' ? 'Off' : `${titleFontSizePx}`, isOn: titlePosition !== 'none' },
+                  { id: 'subtitles', label: 'Subtitle', icon: Subtitles, badge: captionStyle === 'none' ? 'Off' : 'On', isOn: captionStyle !== 'none' },
+                ],
+              },
+              {
+                section: 'Overlay & Efek',
+                items: [
+                  { id: 'anim', label: 'Animasi & Crop', icon: Scissors, badge: titleAnimationMode ? 'On' : '', isOn: titleAnimationMode },
+                  { id: 'frame', label: 'Frame', icon: Frame, badge: frameConfig.templateId === 'none' ? '' : 'On', isOn: frameConfig.templateId !== 'none' },
+                  { id: 'effects', label: 'Efek Video', icon: SlidersHorizontal, badge: hasActiveVideoEffects(videoEffects) ? 'On' : '', isOn: hasActiveVideoEffects(videoEffects) },
+                  {
+                    id: 'watermark',
+                    label: 'Sticker & WM',
+                    icon: Sparkles,
+                    badge:
+                      watermarkEnabled ||
+                      frameConfig.topLogoEnabled !== false ||
+                      Boolean(frameConfig.bottomCenterImageUrl)
+                        ? 'On'
+                        : '',
+                    isOn:
+                      watermarkEnabled ||
+                      frameConfig.topLogoEnabled !== false ||
+                      Boolean(frameConfig.bottomCenterImageUrl),
+                  },
+                ],
+              },
+              {
+                section: 'Audio',
+                items: [
+                  { id: 'bgm', label: 'BGM', icon: Music, badge: bgmEnabled && bgmFilePath ? 'On' : '', isOn: bgmEnabled && Boolean(bgmFilePath) },
+                  { id: 'sfx', label: 'Hook SFX', icon: Zap, badge: hookSfxFilePath ? 'On' : '', isOn: Boolean(hookSfxFilePath) },
+                  { id: 'audio', label: 'Audio', icon: Volume2, badge: `${originalAudioVolume}%`, isOn: false },
+                ],
+              },
+              {
+                section: 'Output',
+                items: [
+                  { id: 'export', label: 'Export & HW', icon: DownloadCloud, badge: `${selectedClips.length}`, isOn: selectedClips.length > 0 },
+                ],
+              },
+            ].map((group) => (
+              <div key={group.section} className="studio-side-nav-group">
+                <div className="studio-side-nav-section-label">{group.section}</div>
+                <div className="studio-side-nav-list">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = !showAllStudioPanels && activeStudioMenu === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`studio-nav-item ${isActive ? 'active' : ''}`}
+                        onClick={() => {
+                          setShowAllStudioPanels(false);
+                          setActiveStudioMenu(item.id);
+                          if (item.id !== 'subtitles') {
+                            setShowCueEditor(false);
+                          }
+                          if (item.id !== 'anim') {
+                            setAnimDockTab('none');
+                          }
+                        }}
+                      >
+                        <span className="studio-nav-item-left">
+                          <Icon size={15} className="studio-nav-item-icon" />
+                          <span className="studio-nav-item-label">{item.label}</span>
+                        </span>
+                        <span className="studio-nav-item-meta">
+                          {item.isOn && <span className="studio-nav-dot" aria-hidden="true" />}
+                          {item.badge && item.badge !== 'On' && (
+                            <span className="studio-nav-count">{item.badge}</span>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+
+            {/* Sistem Section: Spek & Mesin moved inside Left Sidebar */}
+            <div className="studio-side-nav-group" style={{ marginTop: '0.25rem', paddingTop: '0.55rem', borderTop: '1px solid #1e2330' }}>
+              <div className="studio-side-nav-section-label">Sistem</div>
+              <div className="studio-side-nav-list">
+                <button
+                  type="button"
+                  className={`studio-nav-item ${showSpecsPopover ? 'active' : ''}`}
+                  onClick={() => setShowSpecsPopover(v => !v)}
+                  title="Lihat & ubah Spesifikasi Render & Akselerasi HW"
+                >
+                  <span className="studio-nav-item-left">
+                    <Layers size={15} className="studio-nav-item-icon" />
+                    <span className="studio-nav-item-label">Spek</span>
+                  </span>
+                  <span className="studio-nav-item-meta">
+                    <span className="studio-nav-count">
+                      {aspectRatio === '16:9' || aspectRatio === '16:9_landscape' || aspectRatio === '4:3' ? '1080p' : aspectRatio === '1:1' ? '1:1' : '9:16'}
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="studio-nav-item"
+                  onClick={() => window.dispatchEvent(new Event('cheat-clip-open-setup-modal'))}
+                  title="Monitor Mesin, API Key & Tombol Shutdown Backend"
+                >
+                  <span className="studio-nav-item-left">
+                    <Cpu size={15} className="studio-nav-item-icon" />
+                    <span className="studio-nav-item-label">Mesin</span>
+                  </span>
+                  <span className="studio-nav-item-meta">
+                    <span className="studio-nav-dot" aria-hidden="true" />
+                  </span>
+                </button>
+              </div>
+            </div>
+          </nav>
+        </aside>
+
+        {/* Middle Column: Selected Settings Page */}
         <div
           className={`studio-controls-pane studio-tabbed-pane ${showAllStudioPanels ? 'show-all-panels' : ''}`}
           data-active-panel={activeStudioMenu}
         >
-          {/* Compact Menu Box Selector (click a box to show its options) */}
-          <div className="studio-menu-box-wrap">
-            <div className="studio-menu-box-header">
-              <span className="studio-menu-box-title">Menu Pengaturan Studio</span>
-              <button
-                type="button"
-                className={`studio-menu-all-btn ${showAllStudioPanels ? 'active' : ''}`}
-                onClick={() => setShowAllStudioPanels(v => !v)}
-              >
-                {showAllStudioPanels ? 'Mode Ringkas' : 'Tampilkan Semua'}
-              </button>
-            </div>
-            <div className="studio-menu-box-grid">
-              {[
-                { id: 'canvas', label: 'Kanvas', badge: aspectRatio.replace('_landscape', ' L') },
-                { id: 'facecam', label: 'Tata Letak', badge: streamerPreset === 'dual_face' ? '2 Orang' : streamerPreset === 'split_top_cam' ? 'Split' : streamerPreset === 'pip_corner' ? 'PIP' : 'Standar' },
-                { id: 'title', label: 'Judul Hook', badge: titlePosition === 'none' ? 'OFF' : `${titleFontSizePx}px` },
-                { id: 'subtitles', label: 'Subtitle', badge: captionStyle === 'none' ? 'OFF' : 'ON' },
-                { id: 'anim', label: 'Animasi & Crop', badge: titleAnimationMode ? 'ON' : 'OFF' },
-                { id: 'frame', label: 'Frame & Logo', badge: frameConfig.templateId === 'none' ? 'OFF' : 'ON' },
-                { id: 'effects', label: 'Efek Video', badge: hasActiveVideoEffects(videoEffects) ? 'ON' : 'OFF' },
-                { id: 'bgm', label: 'BGM', badge: bgmEnabled && bgmFilePath ? 'ON' : 'OFF' },
-                { id: 'sfx', label: 'Hook SFX', badge: hookSfxFilePath ? 'ON' : 'OFF' },
-                { id: 'audio', label: 'Audio', badge: `${originalAudioVolume}%` },
-                { id: 'watermark', label: 'Watermark', badge: watermarkEnabled ? 'ON' : 'OFF' },
-                { id: 'export', label: 'Export & HW', badge: `${selectedClips.length} Klip` },
-              ].map((item) => {
-                const isActive = !showAllStudioPanels && activeStudioMenu === item.id;
-                const isOn = item.badge === 'ON' || item.badge === '2 Orang' || item.badge === 'Split' || item.badge === 'PIP';
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`studio-menu-box-btn ${isActive ? 'active' : ''}`}
-                    onClick={() => {
-                      setShowAllStudioPanels(false);
-                      setActiveStudioMenu(item.id);
-                    }}
-                  >
-                    <span className="studio-menu-box-label">{item.label}</span>
-                    <span className={`studio-menu-box-badge ${isOn ? 'is-on' : ''}`}>{item.badge}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
 
           {/* 1. Canvas & Inner Aspect Ratio */}
           <div className="studio-card-group group-canvas">
@@ -3736,36 +3871,11 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                         return count > 0 ? <span style={{ opacity: 0.8, fontSize: '0.72rem' }}>{count} cues</span> : null;
                       })()}
                     </button>
-                    {showCueEditor && (() => {
-                      const clipKey = `${currentPreviewClip.start_time}_${currentPreviewClip.end_time}`;
-                      const activeCues = customClipCues[clipKey] ?? currentPreviewClip.custom_cues ?? [];
-                      return (
-                        <div style={{ marginTop: '0.5rem' }}>
-                          <SubtitleCueEditor
-                            cues={activeCues}
-                            currentTime={currentTime}
-                            clipStartTime={currentPreviewClip.start_time}
-                            clipEndTime={currentPreviewClip.end_time}
-                            onChangeCues={(updated) => {
-                              setCustomClipCues(prev => ({ ...prev, [clipKey]: updated }));
-                            }}
-                            onSeekToTime={(absSec) => {
-                              const clamped = Math.max(currentPreviewClip.start_time, Math.min(currentPreviewClip.end_time, absSec));
-                              setCurrentTime(clamped);
-                              if (directVideoRef.current) {
-                                directVideoRef.current.currentTime = clamped;
-                              } else if (previewPlayerRef.current && typeof previewPlayerRef.current.seekTo === 'function') {
-                                previewPlayerRef.current.seekTo(clamped, true);
-                              }
-                            }}
-                            onResetToOriginal={() => {
-                              const seeded = sliceTranscriptForClip(currentPreviewClip, transcript || []);
-                              setCustomClipCues(prev => ({ ...prev, [clipKey]: seeded }));
-                            }}
-                          />
-                        </div>
-                      );
-                    })()}
+                    {showCueEditor && (
+                      <div className="cue-dock-active-hint" style={{ marginTop: '0.45rem', fontSize: '0.72rem', color: '#38bdf8' }}>
+                        ✓ Subtitle Cue Editor terbuka di sebelah kiri panel ini.
+                      </div>
+                    )}
                   </div>
                 )}
               </>
@@ -3815,6 +3925,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                 titleBoxStyle={titleBoxStyle}
                 onChangeBoxStyle={(bs) => {
                   setTitleBoxStyle(bs);
+                  setActiveTitlePresetId('');
                   setPreviewTitleAnimKey(k => k + 1);
                 }}
                 titleDuration={titleDuration}
@@ -3857,11 +3968,62 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                 videoDuration={maxVidDur}
                 currentTime={currentTime}
                 onChangeClipRange={(newStart, newEnd) => {
+                  const prevStart = range.start;
+                  const prevEnd = range.end;
+                  const extendedLeft = newStart < prevStart - 0.05;
+                  const extendedRight = newEnd > prevEnd + 0.05;
+
                   setCustomClipRanges(prev => ({
                     ...prev,
                     [clipKey]: { start: newStart, end: newEnd },
                   }));
+
+                  if (extendedLeft || extendedRight) {
+                    const addedSec = Math.max(0, (prevStart - newStart)) + Math.max(0, (newEnd - prevEnd));
+                    const side: 'left' | 'right' | 'both' =
+                      extendedLeft && extendedRight ? 'both' : extendedLeft ? 'left' : 'right';
+
+                    if (whisperExtendTimerRef.current) window.clearTimeout(whisperExtendTimerRef.current);
+                    if (whisperDoneTimerRef.current) window.clearTimeout(whisperDoneTimerRef.current);
+
+                    setWhisperExtendSide(side);
+                    setWhisperExtendDelta(prev => Number((prev + addedSec).toFixed(1)));
+                    setWhisperExtendDoneText('');
+                    setWhisperExtendLoading(true);
+                    setWhisperExtendText('Whisper memuat subtitle tambahan baru...');
+
+                    whisperExtendTimerRef.current = window.setTimeout(() => {
+                      const extraLines = (transcript || []).filter(line => {
+                        const lStart = line.start;
+                        const lEnd =
+                          typeof line.end === 'number' && line.end > lStart
+                            ? line.end
+                            : lStart + ((line as any).duration || 2.0);
+                        return (
+                          (extendedLeft && lEnd >= newStart - 0.3 && lStart < prevStart) ||
+                          (extendedRight && lStart <= newEnd + 0.3 && lEnd > prevEnd)
+                        );
+                      }).length;
+
+                      setWhisperExtendLoading(false);
+                      setWhisperExtendSide(null);
+                      setWhisperExtendDelta(0);
+                      setWhisperExtendDoneText(
+                        extraLines > 0
+                          ? `Subtitle tambahan siap (${extraLines} segmen baru dimuat)`
+                          : 'Range diperpanjang — Whisper siap saat render'
+                      );
+                      whisperDoneTimerRef.current = window.setTimeout(() => {
+                        setWhisperExtendDoneText('');
+                      }, 2800);
+                    }, 950);
+                  }
                 }}
+                isLoadingSubtitles={whisperExtendLoading}
+                subtitleLoadingText={whisperExtendText}
+                subtitleLoadedText={whisperExtendDoneText}
+                extendedDeltaSec={whisperExtendDelta}
+                extendedSide={whisperExtendSide}
                 onSeekToTime={(sec) => {
                   setCurrentTime(sec);
                   if (directVideoRef.current) {
@@ -3871,6 +4033,8 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                   }
                 }}
                 onReplayPreview={() => setPreviewTitleAnimKey(k => k + 1)}
+                animDockTab={animDockTab}
+                onChangeAnimDockTab={setAnimDockTab}
               />
             );
           })()}
@@ -4233,7 +4397,8 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
             </div>
           </div>
 
-          {/* 8. Video Watermark Branding */}
+          {/* 8. Sticker (WebM Logo Loop / Custom) & Video Watermark Branding */}
+          <StickerLogoStudio config={frameConfig} onChange={setFrameConfig} />
           <div className="studio-card-group group-watermark" style={!watermarkEnabled ? { padding: '1rem 1.4rem' } : undefined}>
             <div className="group-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: watermarkEnabled ? '0.85rem' : 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
@@ -5095,6 +5260,388 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
           </div>
         </div>
 
+        {/* Dedicated Subtitle Cue Editor Column (Direct grid child: Menu | Preview | Cue Subtitle | Isi Menu) */}
+        {showCueEditor && activeStudioMenu === 'subtitles' && currentPreviewClip && (() => {
+          const clipKey = `${currentPreviewClip.start_time}_${currentPreviewClip.end_time}`;
+          const activeCues = customClipCues[clipKey] ?? currentPreviewClip.custom_cues ?? [];
+          return (
+            <div className="studio-cue-dock-pane">
+              <div className="studio-cue-dock-header">
+                <span className="studio-cue-dock-title">Subtitle Cue Editor</span>
+                <button
+                  type="button"
+                  className="studio-cue-dock-close"
+                  onClick={() => setShowCueEditor(false)}
+                  title="Tutup Subtitle Cue Editor"
+                >
+                  <X size={14} /> Tutup
+                </button>
+              </div>
+              <SubtitleCueEditor
+                cues={activeCues}
+                currentTime={currentTime}
+                clipStartTime={currentPreviewClip.start_time}
+                clipEndTime={currentPreviewClip.end_time}
+                onChangeCues={(updated) => {
+                  setCustomClipCues(prev => ({ ...prev, [clipKey]: updated }));
+                }}
+                onSeekToTime={(absSec) => {
+                  const clamped = Math.max(currentPreviewClip.start_time, Math.min(currentPreviewClip.end_time, absSec));
+                  setCurrentTime(clamped);
+                  if (directVideoRef.current) {
+                    directVideoRef.current.currentTime = clamped;
+                  } else if (previewPlayerRef.current && typeof previewPlayerRef.current.seekTo === 'function') {
+                    previewPlayerRef.current.seekTo(clamped, true);
+                  }
+                }}
+                onResetToOriginal={() => {
+                  const seeded = sliceTranscriptForClip(currentPreviewClip, transcript || []);
+                  setCustomClipCues(prev => ({ ...prev, [clipKey]: seeded }));
+                }}
+              />
+            </div>
+          );
+        })()}
+
+        {/* Dedicated Categorized Left-Docked Panel (Animasi / Template Judul / Font & Gaya) */}
+        {animDockTab !== 'none' && activeStudioMenu === 'anim' && (
+          <div className="studio-cue-dock-pane">
+            <div className="studio-cue-dock-header">
+              <span className="studio-cue-dock-title">
+                {animDockTab === 'anim'
+                  ? 'Animasi Masuk & Keluar'
+                  : animDockTab === 'templates'
+                    ? 'Template Judul & Box'
+                    : 'Font, Aksen & Spacing'}
+              </span>
+              <button
+                type="button"
+                className="studio-cue-dock-close"
+                onClick={() => setAnimDockTab('none')}
+                title="Tutup panel"
+              >
+                <X size={14} /> Tutup
+              </button>
+            </div>
+
+            {/* Quick Category Tabs inside Dock */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.35rem' }}>
+              {[
+                { id: 'anim' as const, label: 'Animasi' },
+                { id: 'templates' as const, label: 'Template' },
+                { id: 'style' as const, label: 'Font & Gaya' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className={`tas-pill ${animDockTab === tab.id ? 'active' : ''}`}
+                  style={{ width: '100%', textAlign: 'center', padding: '0.32rem 0.25rem', fontSize: '0.7rem' }}
+                  onClick={() => setAnimDockTab(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* TAB 1: ANIMASI (Masuk/Keluar + Durasi Animasi Masuk) */}
+            {animDockTab === 'anim' && (
+              <>
+                <div className="tas-section" style={{ background: 'rgba(15, 23, 42, 0.7)', border: '1px solid #1e2330', borderRadius: 10, padding: '0.65rem 0.75rem' }}>
+                  <div className="tas-label-row">
+                    <span className="tas-label">Durasi Animasi Masuk</span>
+                    <strong style={{ fontSize: '0.74rem', color: '#00f0ff' }}>{titleAnimDurationSec.toFixed(2)}s</strong>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.2}
+                    max={2.5}
+                    step={0.05}
+                    value={titleAnimDurationSec}
+                    onChange={(e) => {
+                      setTitleAnimDurationSec(Number(e.target.value));
+                      setPreviewTitleAnimKey(k => k + 1);
+                    }}
+                    style={{ accentColor: '#00f0ff', width: '100%' }}
+                  />
+                </div>
+                <div className="anim-dock-subtitle">
+                  6 Template CapCut + 6 Template Concat (<code>titles.rs</code> &amp; <code>lib.rs</code>)
+                </div>
+                <div className="anim-dock-grid">
+                  {TITLE_ANIMATION_TEMPLATES.map((tpl) => {
+                    const isActive = (titleAnimation === 'none' ? 'pop_bounce' : titleAnimation) === tpl.id;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        className={`anim-dock-card ${isActive ? 'active' : ''}`}
+                        onClick={() => {
+                          setTitleAnimation(tpl.id);
+                          setPreviewTitleAnimKey(k => k + 1);
+                        }}
+                      >
+                        <div className="anim-dock-preview-box">
+                          {tpl.id === 'type_reveal' ? (
+                            <TypewriterCursorText
+                              text="Aa"
+                              durationSec={0.65}
+                              loop
+                              fontSizePx={22}
+                              accentColor={isActive ? titleAccentColor : '#38bdf8'}
+                              color={isActive ? titleAccentColor : '#f1f5f9'}
+                              textShadow="none"
+                            />
+                          ) : (
+                            <span
+                              className={`anim-dock-sample tas-anim-${tpl.id}`}
+                              style={{ color: isActive ? titleAccentColor : '#f1f5f9' }}
+                            >
+                              Aa
+                            </span>
+                          )}
+                          <span className={`anim-dock-source ${tpl.source === 'Concat' ? 'is-concat' : ''}`}>
+                            {tpl.source || 'CapCut'}
+                          </span>
+                        </div>
+                        <div className="anim-dock-info">
+                          <span className="anim-dock-name">{tpl.label}</span>
+                          <span className="anim-dock-desc">{tpl.desc}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {/* TAB 2: TEMPLATE JUDUL (Viral Cards + Gaya Box + Preset Concat) */}
+            {animDockTab === 'templates' && (
+              <>
+                <div className="studio-cue-dock-header" style={{ marginBottom: '0.1rem' }}>
+                  <span className="studio-cue-dock-title">
+                    Template Judul Viral ({VIRAL_TITLE_CARDS.length})
+                  </span>
+                </div>
+                <div className="anim-dock-grid">
+                  {VIRAL_TITLE_CARDS.map((card) => (
+                    <button
+                      key={card.id}
+                      type="button"
+                      className={`anim-dock-card ${activeTitlePresetId === card.id ? 'active' : ''}`}
+                      onClick={() => {
+                        setTitleFont(card.font as CaptionFont);
+                        setTitleAccentColor(card.accentColor);
+                        setTitleBoxStyle(card.boxStyle);
+                        setTitleAnimation(card.animation);
+                        setTitleLetterSpacing(card.letterSpacing);
+                        setTitleAnimationMode(true);
+                        setActiveTitlePresetId(card.id);
+                        setPreviewTitleAnimKey(k => k + 1);
+                      }}
+                    >
+                      <div className={`viral-card-stage variant-${card.variant}`}>
+                        {card.variant === 'quote_teal' && (
+                          <span className="vc-quote-mark teal">“</span>
+                        )}
+                        {card.variant === 'quote_cyan' && (
+                          <span className="vc-quote-mark cyan">”</span>
+                        )}
+                        <div className="vc-lines">
+                          {card.variant === 'cursor_type' ? (
+                            <span className="vc-cursor-line">
+                              {card.lines[0]}
+                              <i className="vc-block-cursor" />
+                            </span>
+                          ) : card.variant === 'ransom_cutout' ? (
+                            card.lines.map((line, li) => (
+                              <div key={li} className="vc-ransom-row">
+                                {line.split(' ').map((word, wi) => (
+                                  <span
+                                    key={wi}
+                                    className="vc-ransom-chip"
+                                    style={{
+                                      transform: `rotate(${(li + wi) % 2 === 0 ? -3.5 : 3}deg)`,
+                                    }}
+                                  >
+                                    {word}
+                                  </span>
+                                ))}
+                              </div>
+                            ))
+                          ) : (
+                            card.lines.map((line, li) => (
+                              <span key={li} className="vc-white-strip">
+                                {line}
+                              </span>
+                            ))
+                          )}
+                        </div>
+                        {(card.variant === 'quote_teal' || card.variant === 'quote_cyan') && (
+                          <span
+                            className="vc-underline-bar"
+                            style={{ background: card.accentColor }}
+                          />
+                        )}
+                      </div>
+                      <div className="anim-dock-info">
+                        <span className="anim-dock-name">{card.name}</span>
+                        <span className="anim-dock-desc">{card.desc}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="studio-cue-dock-header" style={{ marginTop: '0.6rem' }}>
+                  <span className="studio-cue-dock-title">Gaya Box Judul</span>
+                </div>
+                <div className="tas-pill-row">
+                  {([
+                    { id: 'none', label: 'Tanpa Box' },
+                    { id: 'highlight_box', label: 'Highlight Box' },
+                    { id: 'pill', label: 'Pill Dark' },
+                    { id: 'neon_bar', label: 'Neon Bar' },
+                    { id: 'quote_card', label: 'Quote Card' },
+                  ] as const).map((bs) => (
+                    <button
+                      key={bs.id}
+                      type="button"
+                      className={`tas-pill ${!activeTitlePresetId && titleBoxStyle === bs.id ? 'active' : ''}`}
+                      onClick={() => {
+                        setTitleBoxStyle(bs.id);
+                        setActiveTitlePresetId('');
+                        setPreviewTitleAnimKey(k => k + 1);
+                      }}
+                    >
+                      {bs.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="studio-cue-dock-header" style={{ marginTop: '0.6rem' }}>
+                  <span className="studio-cue-dock-title">
+                    Preset Text Concat ({CONCAT_TEXT_PRESETS.length})
+                  </span>
+                </div>
+                <div className="anim-dock-grid">
+                  {CONCAT_TEXT_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className={`anim-dock-card ${activeTitlePresetId === preset.id ? 'active' : ''}`}
+                      onClick={() => {
+                        setTitleFont(preset.font as CaptionFont);
+                        setTitleAccentColor(preset.accentColor);
+                        setTitleBoxStyle(preset.boxStyle);
+                        setTitleAnimation(preset.animation);
+                        setTitleLetterSpacing(preset.letterSpacing);
+                        setTitleAnimationMode(true);
+                        setActiveTitlePresetId(preset.id);
+                        setPreviewTitleAnimKey(k => k + 1);
+                      }}
+                    >
+                      <div className="anim-dock-preview-box">
+                        <span
+                          style={{
+                            fontFamily: `'${preset.font}', sans-serif`,
+                            fontSize: '1.15rem',
+                            letterSpacing: `${preset.letterSpacing}em`,
+                            padding: preset.previewStyle.background ? '2px 8px' : undefined,
+                            borderRadius: preset.previewStyle.background ? 4 : undefined,
+                            ...preset.previewStyle,
+                          }}
+                        >
+                          {preset.sample}
+                        </span>
+                      </div>
+                      <div className="anim-dock-info">
+                        <span className="anim-dock-name">{preset.name}</span>
+                        <span className="anim-dock-desc">{preset.font}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {/* TAB 3: FONT, WARNA AKSEN & SPACING */}
+            {animDockTab === 'style' && (
+              <>
+                <div className="tas-section" style={{ background: 'rgba(15, 23, 42, 0.7)', border: '1px solid #1e2330', borderRadius: 10, padding: '0.7rem' }}>
+                  <div className="tas-label-row">
+                    <span className="tas-label">Warna Aksen</span>
+                    <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '0.68rem', color: titleAccentColor }}>{titleAccentColor.toUpperCase()}</span>
+                  </div>
+                  <div className="tas-swatches">
+                    {['#00F0FF', '#FFE600', '#FF2E88', '#00FF66', '#FFB800', '#FFFFFF', '#2DD4BF', '#C1121F'].map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        className={`tas-swatch ${titleAccentColor.toUpperCase() === hex ? 'active' : ''}`}
+                        style={{ background: hex }}
+                        onClick={() => setTitleAccentColor(hex)}
+                        title={hex}
+                      />
+                    ))}
+                    <input
+                      type="color"
+                      value={titleAccentColor}
+                      onChange={(e) => setTitleAccentColor(e.target.value)}
+                      style={{ width: 28, height: 22, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
+                      title="Pilih warna kustom"
+                    />
+                  </div>
+                </div>
+
+                {(() => {
+                  const seen = new Set<string>();
+                  const mergedFonts: Array<{ name: string; isCustom?: boolean }> = [];
+                  for (const font of availableFonts) {
+                    const key = font.name.toLowerCase();
+                    if (!seen.has(key)) {
+                      seen.add(key);
+                      mergedFonts.push({ name: font.name, isCustom: Boolean(font.is_custom) });
+                    }
+                  }
+                  for (const f of CONCAT_FONTS) {
+                    const key = f.toLowerCase();
+                    if (!seen.has(key)) {
+                      seen.add(key);
+                      mergedFonts.push({ name: f, isCustom: false });
+                    }
+                  }
+                  return (
+                    <>
+                      <div className="studio-cue-dock-header" style={{ marginTop: '0.4rem' }}>
+                        <span className="studio-cue-dock-title">
+                          Pilihan Font Judul ({mergedFonts.length})
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                        {mergedFonts.map((f) => (
+                          <button
+                            key={f.name}
+                            type="button"
+                            className={`tas-pill ${titleFont === f.name ? 'active' : ''}`}
+                            style={{ fontFamily: `'${f.name}', sans-serif`, fontSize: '0.74rem' }}
+                            onClick={() => {
+                              setTitleFont(f.name as CaptionFont);
+                            }}
+                          >
+                            {f.name}
+                            {f.isCustom && (
+                              <span style={{ color: '#f0b429', marginLeft: 4, fontSize: '0.62rem' }}>[*]</span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  );
+                })()}
+              </>
+            )}
+          </div>
+        )}
+
         {/* Right Column: Real Video Live Preview */}
         <div className="studio-preview-pane">
           <div className="preview-sticky-wrap">
@@ -5497,7 +6044,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                     calculatedPx = Math.max(6, Math.round(calculatedPx * fitRatio));
                   }
                   const finalFontSizePx = Math.max(4, calculatedPx);
-                  const animClass = titleAnimationMode && titleAnimation !== 'none'
+                  const animClass = titleAnimationMode && titleAnimation !== 'none' && titleAnimation !== 'type_reveal'
                     ? `tas-anim-${titleAnimation}`
                     : '';
                   const boxClass = titleAnimationMode && titleBoxStyle !== 'none'
@@ -5507,6 +6054,173 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                   const isPillBox = titleAnimationMode && titleBoxStyle === 'pill';
                   const isNeonBar = titleAnimationMode && titleBoxStyle === 'neon_bar';
                   const isQuoteCard = titleAnimationMode && titleBoxStyle === 'quote_card';
+
+                  const activeViralCard = titleAnimationMode
+                    ? VIRAL_TITLE_CARDS.find(c => c.id === activeTitlePresetId)
+                    : undefined;
+                  const activeConcatPreset = titleAnimationMode
+                    ? CONCAT_TEXT_PRESETS.find(p => p.id === activeTitlePresetId)
+                    : undefined;
+
+                  if (activeViralCard) {
+                    const isBracketGold = activeViralCard.variant === 'bracket_gold';
+                    const isCinemaBracket = activeViralCard.variant === 'cinema_bracket';
+                    const isQuoteTeal = activeViralCard.variant === 'quote_teal';
+                    const isQuoteCyan = activeViralCard.variant === 'quote_cyan';
+                    const isCursor = activeViralCard.variant === 'cursor_type';
+                    const isRansom = activeViralCard.variant === 'ransom_cutout';
+
+                    return (
+                      <div
+                        className="wireframe-title-overlay"
+                        style={{
+                          top: `${safeTitleY}%`,
+                          left: 0,
+                          width: '100%',
+                          transform: `translateX(${safeTitleX - 50}%) scale(${titleBoxScale})`,
+                          transformOrigin: 'center top',
+                          boxSizing: 'border-box',
+                          zIndex: 35,
+                          pointerEvents: 'none',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <div
+                          key={`${activeViralCard.id}_${titleAnimation}_${previewTitleAnimKey}`}
+                          className={isCursor ? '' : animClass}
+                          style={{
+                            position: 'relative',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: isCursor || isRansom ? 'center' : 'flex-start',
+                            maxWidth: `${titleMaxWidthPct}%`,
+                            paddingLeft: isBracketGold ? '14px' : isCinemaBracket ? '14px' : 0,
+                            animationDuration: !isCursor && titleAnimation !== 'none' ? `${titleAnimDurationSec}s` : undefined,
+                          }}
+                        >
+                          {isBracketGold && (
+                            <span
+                              style={{
+                                position: 'absolute',
+                                left: 0,
+                                top: '-7px',
+                                bottom: '-7px',
+                                width: '42px',
+                                border: `3.5px solid ${titleAccentColor}`,
+                                borderRadius: '6px',
+                                zIndex: 0,
+                              }}
+                            />
+                          )}
+                          {isCinemaBracket && (
+                            <span
+                              style={{
+                                position: 'absolute',
+                                left: 0,
+                                top: '-6px',
+                                bottom: '-6px',
+                                width: '26px',
+                                borderLeft: `3.5px solid ${titleAccentColor}`,
+                                borderTop: `3.5px solid ${titleAccentColor}`,
+                                borderBottom: `3.5px solid ${titleAccentColor}`,
+                                zIndex: 0,
+                              }}
+                            />
+                          )}
+                          {(isQuoteTeal || isQuoteCyan) && (
+                            <span
+                              style={{
+                                fontFamily: 'Georgia, serif',
+                                fontSize: `${Math.round(finalFontSizePx * 2.5)}px`,
+                                fontWeight: 900,
+                                lineHeight: 0.65,
+                                color: titleAccentColor,
+                                marginBottom: '3px',
+                              }}
+                            >
+                              {isQuoteTeal ? '“' : '”'}
+                            </span>
+                          )}
+                          {isCursor ? (
+                            <TypewriterCursorText
+                              text={titleLines.join(' ')}
+                              durationSec={titleAnimDurationSec}
+                              replayKey={`${activeViralCard.id}_${previewTitleAnimKey}`}
+                              fontFamily={getFontFamilyWithFallback(titleFont)}
+                              fontSizePx={finalFontSizePx}
+                              accentColor={titleAccentColor}
+                              letterSpacingEm={titleLetterSpacing}
+                              lineHeight={titleLineHeight}
+                              maxWidthPct={100}
+                            />
+                          ) : isRansom ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'center' }}>
+                              {titleLines.map((line, li) => (
+                                <div key={li} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '4px' }}>
+                                  {line.split(/\s+/).filter(Boolean).map((word, wi) => (
+                                    <span
+                                      key={wi}
+                                      style={{
+                                        background: '#f4f4f5',
+                                        color: '#111318',
+                                        fontFamily: getFontFamilyWithFallback(titleFont),
+                                        fontSize: `${finalFontSizePx}px`,
+                                        fontWeight: 900,
+                                        lineHeight: 1.08,
+                                        padding: '2px 7px',
+                                        borderRadius: '2px',
+                                        boxShadow: '0 2px 6px rgba(0,0,0,0.4)',
+                                        transform: `rotate(${(li + wi) % 2 === 0 ? -3.2 : 2.8}deg)`,
+                                      }}
+                                    >
+                                      {word}
+                                    </span>
+                                  ))}
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px', position: 'relative', zIndex: 1 }}>
+                              {titleLines.map((line, li) => (
+                                <span
+                                  key={li}
+                                  style={{
+                                    background: '#ffffff',
+                                    color: '#111318',
+                                    fontFamily: getFontFamilyWithFallback(titleFont),
+                                    fontSize: `${finalFontSizePx}px`,
+                                    fontWeight: 800,
+                                    lineHeight: 1.2,
+                                    letterSpacing: `${titleLetterSpacing}em`,
+                                    padding: `${Math.max(2, finalFontSizePx * 0.14).toFixed(1)}px ${Math.max(6, finalFontSizePx * 0.42).toFixed(1)}px`,
+                                    textTransform: isCinemaBracket ? 'uppercase' : 'none',
+                                    boxShadow: '0 2px 6px rgba(0,0,0,0.35)',
+                                  }}
+                                >
+                                  {line}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {(isQuoteTeal || isQuoteCyan) && (
+                            <span
+                              style={{
+                                display: 'block',
+                                width: '100%',
+                                height: '4px',
+                                background: titleAccentColor,
+                                marginTop: '5px',
+                                borderRadius: '2px',
+                              }}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
 
                   return (
                     <div
@@ -5528,7 +6242,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                       }}
                     >
                       <span
-                        key={titleAnimationMode ? `${titleAnimation}_${titleBoxStyle}_${previewTitleAnimKey}` : 'static'}
+                        key={titleAnimationMode ? `${titleAnimation}_${titleBoxStyle}_${activeTitlePresetId}_${previewTitleAnimKey}` : 'static'}
                         className={`wireframe-title-text ${boxClass} ${animClass}`.trim()}
                         style={{
                           position: 'relative',
@@ -5537,22 +6251,31 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                           lineHeight: titleLineHeight,
                           letterSpacing: `${titleLetterSpacing}em`,
                           textAlign: 'center',
-                          color: isHighlightBox ? '#0b0f19' : '#ffffff',
+                          color: activeConcatPreset
+                            ? activeConcatPreset.previewStyle.color
+                            : isHighlightBox
+                              ? '#0b0f19'
+                              : '#ffffff',
+                          WebkitTextStroke: activeConcatPreset?.previewStyle.WebkitTextStroke,
                           fontWeight: getFontWeightForFamily(titleFont) as any,
-                          textShadow: (isHighlightBox || isQuoteCard)
-                            ? 'none'
-                            : (titleAnimationMode && titleAnimation === 'neon_pulse'
-                              ? `0 0 ${Math.max(4, Math.round(finalFontSizePx * 0.35))}px ${titleAccentColor}, 0 0 ${Math.max(8, Math.round(finalFontSizePx * 0.75))}px ${titleAccentColor}`
-                              : '0 0 2px #000, 0 1px 3px rgba(0,0,0,0.95), 0 0 5px rgba(0,0,0,0.8)'),
-                          background: isHighlightBox
-                            ? titleAccentColor
-                            : isPillBox
-                              ? 'rgba(8, 10, 18, 0.88)'
-                              : isNeonBar
-                                ? 'rgba(0, 0, 0, 0.6)'
-                                : isQuoteCard
-                                  ? '#0b1420'
-                                  : 'transparent',
+                          textShadow: activeConcatPreset?.previewStyle.textShadow
+                            ? activeConcatPreset.previewStyle.textShadow
+                            : (isHighlightBox || isQuoteCard)
+                              ? 'none'
+                              : (titleAnimationMode && titleAnimation === 'neon_pulse'
+                                ? `0 0 ${Math.max(4, Math.round(finalFontSizePx * 0.35))}px ${titleAccentColor}, 0 0 ${Math.max(8, Math.round(finalFontSizePx * 0.75))}px ${titleAccentColor}`
+                                : '0 0 2px #000, 0 1px 3px rgba(0,0,0,0.95), 0 0 5px rgba(0,0,0,0.8)'),
+                          background: activeConcatPreset?.previewStyle.background
+                            ? activeConcatPreset.previewStyle.background
+                            : isHighlightBox
+                              ? titleAccentColor
+                              : isPillBox
+                                ? 'rgba(8, 10, 18, 0.88)'
+                                : isNeonBar
+                                  ? 'rgba(0, 0, 0, 0.6)'
+                                  : isQuoteCard
+                                    ? '#0b1420'
+                                    : 'transparent',
                           width: 'fit-content',
                           padding: isQuoteCard
                             ? `${Math.max(3, finalFontSizePx * 0.45 * titlePaddingScale).toFixed(1)}px ${Math.max(6, finalFontSizePx * 0.75 * titlePaddingScale).toFixed(1)}px ${Math.max(5, finalFontSizePx * 0.58 * titlePaddingScale).toFixed(1)}px`
@@ -5596,21 +6319,37 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                           ['--tas-accent' as string]: titleAccentColor,
                         }}
                       >
-                        {titleLines.map((line, idx) => (
-                          <span
-                            key={idx}
-                            style={{
-                              display: 'block',
-                              whiteSpace: 'normal',
-                              wordBreak: 'break-word',
-                              overflowWrap: 'anywhere',
-                              textAlign: 'center',
-                              maxWidth: '100%',
-                            }}
-                          >
-                            {line}
-                          </span>
-                        ))}
+                        {titleAnimationMode && titleAnimation === 'type_reveal' ? (
+                          <TypewriterCursorText
+                            text={titleLines.join('\n')}
+                            durationSec={titleAnimDurationSec}
+                            replayKey={`tw_${activeTitlePresetId}_${previewTitleAnimKey}`}
+                            fontFamily={isQuoteCard ? "'Archivo Black', 'Montserrat', sans-serif" : getFontFamilyWithFallback(titleFont)}
+                            fontSizePx={finalFontSizePx}
+                            accentColor={isHighlightBox ? '#0b0f19' : titleAccentColor}
+                            color={activeConcatPreset ? activeConcatPreset.previewStyle.color : isHighlightBox ? '#0b0f19' : '#ffffff'}
+                            letterSpacingEm={titleLetterSpacing}
+                            lineHeight={titleLineHeight}
+                            maxWidthPct={100}
+                            textShadow={isHighlightBox || isQuoteCard ? 'none' : undefined}
+                          />
+                        ) : (
+                          titleLines.map((line, idx) => (
+                            <span
+                              key={idx}
+                              style={{
+                                display: 'block',
+                                whiteSpace: 'normal',
+                                wordBreak: 'break-word',
+                                overflowWrap: 'anywhere',
+                                textAlign: 'center',
+                                maxWidth: '100%',
+                              }}
+                            >
+                              {line}
+                            </span>
+                          ))
+                        )}
                       </span>
                     </div>
                   );
@@ -5830,15 +6569,15 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                     style={{
                       width: '30px',
                       height: '30px',
-                      background: isMuted ? 'rgba(255, 0, 255, 0.15)' : '#060608',
-                      border: isMuted ? '1px solid #ff00ff' : '1px solid #201e2c',
-                      color: isMuted ? '#ff00ff' : '#ffffff',
-                      boxShadow: isMuted ? '0 0 8px rgba(255, 0, 255, 0.35)' : 'none',
+                      background: isMuted ? 'rgba(59, 130, 246, 0.15)' : '#060608',
+                      border: isMuted ? '1px solid #3b82f6' : '1px solid #201e2c',
+                      color: isMuted ? '#3b82f6' : '#ffffff',
+                      boxShadow: isMuted ? '0 0 8px rgba(59, 130, 246, 0.35)' : 'none',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       cursor: 'pointer',
-                      borderRadius: 0,
+                      borderRadius: 8,
                     }}
                   >
                     {isMuted ? (
@@ -5871,15 +6610,15 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                     style={{
                       width: '30px',
                       height: '30px',
-                      background: isLooping ? 'rgba(255, 0, 255, 0.2)' : '#060608',
-                      border: isLooping ? '1px solid #ff00ff' : '1px solid #201e2c',
-                      color: isLooping ? '#ff00ff' : 'var(--text-muted)',
-                      boxShadow: isLooping ? '0 0 8px rgba(255, 0, 255, 0.45)' : 'none',
+                      background: isLooping ? 'rgba(59, 130, 246, 0.2)' : '#060608',
+                      border: isLooping ? '1px solid #3b82f6' : '1px solid #201e2c',
+                      color: isLooping ? '#3b82f6' : 'var(--text-muted)',
+                      boxShadow: isLooping ? '0 0 8px rgba(59, 130, 246, 0.45)' : 'none',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      borderRadius: 0,
+                      borderRadius: 8,
                     }}
                   >
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -5892,8 +6631,10 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                 </div>
               </div>
             </div>
-            {/* Studio Render History & Specs Card (under player controls so it won't be empty) */}
-            <div className="studio-render-history-card">
+            {/* Specs Popover opened from left sidebar "Spek" item */}
+            {showSpecsPopover && (
+              <div className="studio-specs-fab-wrap">
+                <div className="studio-render-history-card studio-specs-popover">
               <div className="history-card-header">
                 <span className="history-card-title">{t.studio.renderSpecsTitle}</span>
                 <span className="history-badge-pill" style={{
@@ -6052,7 +6793,9 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                   </div>
                 </div>
               )}
-            </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -6498,7 +7241,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
               padding: '0.55rem 0.75rem',
               background: 'rgba(255, 30, 39, 0.12)',
               border: '1px solid #ff1e27',
-              borderRadius: 0,
+              borderRadius: 8,
               color: '#fca5a5',
               fontSize: '0.74rem',
               display: 'flex',
@@ -6523,7 +7266,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                     fontWeight: 700,
                     fontSize: '0.7rem',
                     padding: '3px 9px',
-                    borderRadius: 0,
+                    borderRadius: 8,
                     cursor: 'pointer',
                     boxShadow: '0 0 8px rgba(245, 158, 11, 0.35)',
                     flexShrink: 0,
@@ -6671,7 +7414,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                                 color: '#f87171',
                                 background: 'rgba(239, 68, 68, 0.15)',
                                 padding: '2px 8px',
-                                borderRadius: 0,
+                                borderRadius: 8,
                                 border: '1px solid #ef4444',
                                 display: 'inline-flex',
                                 alignItems: 'center',
@@ -6687,7 +7430,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                                 style={{
                                   background: 'rgba(245, 158, 11, 0.18)',
                                   border: '1px solid rgba(245, 158, 11, 0.5)',
-                                  borderRadius: 0,
+                                  borderRadius: 8,
                                   color: '#fbbf24',
                                   fontSize: '0.68rem',
                                   fontWeight: 700,
@@ -6715,7 +7458,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                                 color: '#ff1e27',
                                 background: 'rgba(255, 30, 39, 0.15)',
                                 padding: '2px 8px',
-                                borderRadius: 0,
+                                borderRadius: 8,
                                 border: '1px solid #ff1e27',
                                 display: 'inline-flex',
                                 alignItems: 'center',
@@ -6731,7 +7474,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                                 style={{
                                   background: 'rgba(245, 158, 11, 0.18)',
                                   border: '1px solid rgba(245, 158, 11, 0.5)',
-                                  borderRadius: 0,
+                                  borderRadius: 8,
                                   color: '#fbbf24',
                                   fontSize: '0.68rem',
                                   fontWeight: 700,

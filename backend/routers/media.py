@@ -500,6 +500,44 @@ def get_watermark_file(file_name: str):
     return FileResponse(file_path, media_type=media_type, filename=clean_name, headers=headers)
 
 
+@router.post("/api/upload-sticker")
+async def upload_sticker(file: UploadFile = File(...)):
+    """Upload a custom looping WebM video sticker for preview & FFmpeg overlay."""
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="No file provided")
+    ext = os.path.splitext(file.filename)[1].lower()
+    if ext != ".webm":
+        raise HTTPException(status_code=400, detail="Format tidak didukung. Hanya file .webm yang diizinkan.")
+    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+    clean_name = re.sub(r'[^a-zA-Z0-9_.-]', '_', file.filename)
+    unique_name = f"sticker_{uuid.uuid4().hex[:8]}_{clean_name}"
+    save_path = UPLOADS_DIR / unique_name
+    try:
+        bytes_written = await _save_uploaded_file_chunked(file, save_path, 50 * 1024 * 1024)
+        return {
+            "success": True,
+            "filename": file.filename,
+            "saved_name": unique_name,
+            "file_path": str(save_path),
+            "url": f"/api/sticker/{unique_name}",
+            "size_bytes": bytes_written,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to upload sticker: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/api/sticker/{file_name}")
+def get_sticker_file(file_name: str):
+    clean_name = os.path.basename(file_name)
+    file_path = UPLOADS_DIR / clean_name
+    if not file_path.exists() or not _is_safe_path(file_path):
+        raise HTTPException(status_code=404, detail="Sticker file not found")
+    return FileResponse(file_path, media_type="video/webm", filename=clean_name)
+
+
 @router.get("/api/clip-frame")
 async def get_clip_frame(
     video_id: str,

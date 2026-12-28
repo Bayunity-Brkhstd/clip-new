@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 
 export function useSourceForm() {
   const [url, setUrl] = useState('');
@@ -27,6 +27,17 @@ export function useSourceForm() {
     return '30s';
   });
   const [apiKey, setApiKey] = useState(() => localStorage.getItem('cheat_clip_gemini_api_key') || '');
+
+  useEffect(() => {
+    const onKeysUpdated = (e: Event) => {
+      const next = (e as CustomEvent<string>).detail;
+      if (typeof next === 'string') {
+        setApiKey(next);
+      }
+    };
+    window.addEventListener('cheat-clip-gemini-keys-updated', onKeysUpdated);
+    return () => window.removeEventListener('cheat-clip-gemini-keys-updated', onKeysUpdated);
+  }, []);
   const [apiProvider, setApiProvider] = useState<'gemini' | 'openrouter' | 'openai_compatible'>(() => {
     const saved = localStorage.getItem('cheat_clip_api_provider');
     return (saved === 'openrouter' || saved === 'gemini' || saved === 'openai_compatible') ? saved : 'gemini';

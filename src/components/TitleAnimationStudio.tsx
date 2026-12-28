@@ -1,30 +1,28 @@
 import React, { useRef, useState } from 'react';
-import { Sparkles, RotateCcw, Scissors } from 'lucide-react';
+import { Sparkles, RotateCcw, Scissors, CheckCircle2 } from 'lucide-react';
 import type { TitleAnimationOption, TitleBoxStyleOption, TitleDurationOption } from '../types';
 
 export interface TitleAnimationTemplate {
   id: TitleAnimationOption;
   label: string;
   desc: string;
+  source?: 'CapCut' | 'Concat';
 }
 
 export const TITLE_ANIMATION_TEMPLATES: TitleAnimationTemplate[] = [
-  { id: 'pop_bounce', label: 'Pop Bounce', desc: 'CapCut spring bounce' },
-  { id: 'slide_up', label: 'Slide Up', desc: 'Smooth naik dari bawah' },
-  { id: 'zoom_impact', label: 'Zoom Impact', desc: 'Punch slam zoom' },
-  { id: 'neon_pulse', label: 'Neon Glow', desc: 'Kilau neon berdenyut' },
-  { id: 'type_reveal', label: 'Typewriter', desc: 'Reveal kiri ke kanan' },
-  { id: 'fade_clean', label: 'Clean Fade', desc: 'Sinematik halus' },
-];
-
-const ACCENT_PRESETS = ['#00F0FF', '#FFE600', '#FF2E88', '#00FF66', '#FFB800', '#FFFFFF'];
-
-const BOX_STYLES: Array<{ id: TitleBoxStyleOption; label: string }> = [
-  { id: 'none', label: 'Tanpa Box' },
-  { id: 'highlight_box', label: 'Highlight Box' },
-  { id: 'pill', label: 'Pill Dark' },
-  { id: 'neon_bar', label: 'Neon Bar' },
-  { id: 'quote_card', label: 'Quote Card' },
+  { id: 'pop_bounce', label: 'Pop Bounce', desc: 'CapCut spring bounce', source: 'CapCut' },
+  { id: 'slide_up', label: 'Slide Up', desc: 'Smooth naik dari bawah', source: 'CapCut' },
+  { id: 'zoom_impact', label: 'Zoom Impact', desc: 'Punch slam zoom', source: 'CapCut' },
+  { id: 'neon_pulse', label: 'Neon Glow', desc: 'Kilau neon berdenyut', source: 'CapCut' },
+  { id: 'type_reveal', label: 'Typewriter', desc: 'Reveal kiri ke kanan', source: 'CapCut' },
+  { id: 'fade_clean', label: 'Clean Fade', desc: 'Sinematik halus', source: 'CapCut' },
+  // Ported directly from Concat titles.rs & lib.rs keyframe curves
+  { id: 'concat_pop', label: 'Concat Pop', desc: 'Scale 0.7 → 1.08 → 1.0', source: 'Concat' },
+  { id: 'concat_bounce', label: 'Concat Bounce', desc: 'Drop -45% & pantul 13.5%', source: 'Concat' },
+  { id: 'concat_rise', label: 'Concat Rise', desc: 'Naik +35% + fade halus', source: 'Concat' },
+  { id: 'concat_fade', label: 'Concat Fade', desc: 'Ease-out opacity bersih', source: 'Concat' },
+  { id: 'concat_slam', label: 'Title Slam', desc: 'Scale 1.55 + blur reveal', source: 'Concat' },
+  { id: 'concat_plate', label: 'Plate Wipe', desc: 'Masking clip-path kiri→kanan', source: 'Concat' },
 ];
 
 const DURATION_OPTIONS: Array<{ id: TitleDurationOption; label: string }> = [
@@ -81,23 +79,26 @@ interface TitleAnimationStudioProps {
   onChangeClipRange: (newStart: number, newEnd: number) => void;
   onSeekToTime: (seconds: number) => void;
   onReplayPreview?: () => void;
+  animDockTab?: 'none' | 'anim' | 'templates' | 'style';
+  onChangeAnimDockTab?: (tab: 'none' | 'anim' | 'templates' | 'style') => void;
+  isLoadingSubtitles?: boolean;
+  subtitleLoadingText?: string;
+  subtitleLoadedText?: string;
+  extendedDeltaSec?: number;
+  extendedSide?: 'left' | 'right' | 'both' | null;
 }
 
 export const TitleAnimationStudio: React.FC<TitleAnimationStudioProps> = ({
   enabled,
   onToggleEnabled,
   titleAnimation,
-  onChangeAnimation,
   titleText,
   onChangeTitleText,
   titleAccentColor,
-  onChangeAccentColor,
   titleBoxStyle,
-  onChangeBoxStyle,
   titleDuration,
   onChangeDuration,
   titleAnimDurationSec,
-  onChangeAnimDurationSec,
   titleFontSizePx,
   onChangeTitleFontSizePx,
   titleBoxScale,
@@ -122,6 +123,13 @@ export const TitleAnimationStudio: React.FC<TitleAnimationStudioProps> = ({
   onChangeClipRange,
   onSeekToTime,
   onReplayPreview,
+  animDockTab = 'none',
+  onChangeAnimDockTab,
+  isLoadingSubtitles = false,
+  subtitleLoadingText = '',
+  subtitleLoadedText = '',
+  extendedDeltaSec = 0,
+  extendedSide = null,
 }) => {
   const [replayKey, setReplayKey] = useState(0);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -261,115 +269,54 @@ export const TitleAnimationStudio: React.FC<TitleAnimationStudioProps> = ({
             />
           </div>
 
-          {/* CapCut Animation Templates */}
+          {/* Compact 3-Button Panel Switcher (opens left dock per category) */}
           <div className="tas-section">
             <div className="tas-label-row">
-              <span className="tas-label">Pilih Template Animasi</span>
+              <span className="tas-label">Panel Pengaturan Judul (Buka di Kiri)</span>
             </div>
-            <div className="tas-template-grid">
-              {TITLE_ANIMATION_TEMPLATES.map(tpl => (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.45rem' }}>
+              {[
+                { id: 'anim' as const, label: 'Animasi', sub: TITLE_ANIMATION_TEMPLATES.find(t => t.id === effectiveAnim)?.label || 'Pop' },
+                { id: 'templates' as const, label: 'Template Judul', sub: 'Viral · Box · Concat' },
+                { id: 'style' as const, label: 'Font & Gaya', sub: 'Font · Aksen · Spacing' },
+              ].map((btn) => {
+                const isOpen = animDockTab === btn.id;
+                return (
+                  <button
+                    key={btn.id}
+                    type="button"
+                    className={`tas-tpl-btn ${isOpen ? 'active' : ''}`}
+                    onClick={() => onChangeAnimDockTab?.(isOpen ? 'none' : btn.id)}
+                    style={{ textAlign: 'center', alignItems: 'center', padding: '0.52rem 0.35rem' }}
+                  >
+                    <span className="tas-tpl-name" style={{ fontSize: '0.76rem' }}>{btn.label}</span>
+                    <span className="tas-tpl-desc" style={{ fontSize: '0.62rem' }}>{btn.sub}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Display Duration */}
+          <div className="tas-section">
+            <div className="tas-label-row">
+              <span className="tas-label">Durasi Tampil Judul</span>
+            </div>
+            <div className="tas-pill-row">
+              {DURATION_OPTIONS.map(d => (
                 <button
-                  key={tpl.id}
+                  key={d.id}
                   type="button"
-                  className={`tas-tpl-btn ${effectiveAnim === tpl.id ? 'active' : ''}`}
+                  className={`tas-pill ${titleDuration === d.id ? 'active' : ''}`}
                   onClick={() => {
-                    onChangeAnimation(tpl.id);
+                    onChangeDuration(d.id);
                     setReplayKey(k => k + 1);
                     onReplayPreview?.();
                   }}
                 >
-                  <span className="tas-tpl-name">{tpl.label}</span>
-                  <span className="tas-tpl-desc">{tpl.desc}</span>
+                  {d.label}
                 </button>
               ))}
-            </div>
-          </div>
-
-          {/* Box Style + Accent Color + Duration */}
-          <div className="tas-section" style={{ display: 'grid', gap: '0.65rem' }}>
-            <div>
-              <div className="tas-label-row">
-                <span className="tas-label">Gaya Box Judul</span>
-              </div>
-              <div className="tas-pill-row">
-                {BOX_STYLES.map(bs => (
-                  <button
-                    key={bs.id}
-                    type="button"
-                    className={`tas-pill ${titleBoxStyle === bs.id ? 'active' : ''}`}
-                    onClick={() => onChangeBoxStyle(bs.id)}
-                  >
-                    {bs.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div className="tas-label-row">
-                <span className="tas-label">Warna Aksen</span>
-              </div>
-              <div className="tas-swatches">
-                {ACCENT_PRESETS.map(hex => (
-                  <button
-                    key={hex}
-                    type="button"
-                    className={`tas-swatch ${titleAccentColor.toUpperCase() === hex ? 'active' : ''}`}
-                    style={{ background: hex }}
-                    onClick={() => onChangeAccentColor(hex)}
-                    title={hex}
-                  />
-                ))}
-                <input
-                  type="color"
-                  value={titleAccentColor}
-                  onChange={(e) => onChangeAccentColor(e.target.value)}
-                  style={{ width: 26, height: 22, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
-                  title="Pilih warna kustom"
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="tas-label-row">
-                <span className="tas-label">Durasi Tampil Judul</span>
-              </div>
-              <div className="tas-pill-row">
-                {DURATION_OPTIONS.map(d => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    className={`tas-pill ${titleDuration === d.id ? 'active' : ''}`}
-                    onClick={() => {
-                      onChangeDuration(d.id);
-                      setReplayKey(k => k + 1);
-                      onReplayPreview?.();
-                    }}
-                  >
-                    {d.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div className="tas-label-row">
-                <span className="tas-label">Durasi Animasi Masuk</span>
-                <strong style={{ fontSize: '0.72rem', color: '#00f0ff' }}>{titleAnimDurationSec.toFixed(2)}s</strong>
-              </div>
-              <input
-                type="range"
-                min={0.2}
-                max={2.5}
-                step={0.05}
-                value={titleAnimDurationSec}
-                onChange={(e) => {
-                  onChangeAnimDurationSec(Number(e.target.value));
-                  setReplayKey(k => k + 1);
-                  onReplayPreview?.();
-                }}
-                style={{ accentColor: '#00f0ff', width: '100%' }}
-              />
             </div>
           </div>
 
@@ -547,11 +494,17 @@ export const TitleAnimationStudio: React.FC<TitleAnimationStudioProps> = ({
                 }}
               >
                 <div
-                  className="tas-window"
+                  className={`tas-window ${isLoadingSubtitles ? 'loading' : ''}`}
                   style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
                   onPointerDown={(e) => startDrag(e, 'window')}
                   title="Geser seluruh range crop ke kiri/kanan"
                 >
+                  {isLoadingSubtitles && (extendedSide === 'left' || extendedSide === 'both') && (
+                    <div className="tas-extend-shimmer" style={{ left: 0, width: '24%' }} />
+                  )}
+                  {isLoadingSubtitles && (extendedSide === 'right' || extendedSide === 'both') && (
+                    <div className="tas-extend-shimmer" style={{ right: 0, width: '24%' }} />
+                  )}
                   <div
                     className="tas-handle left"
                     onPointerDown={(e) => startDrag(e, 'left')}
@@ -574,6 +527,31 @@ export const TitleAnimationStudio: React.FC<TitleAnimationStudioProps> = ({
                 <span>{fmtTime(safeTotal * 0.75)}</span>
                 <span>{fmtTime(safeTotal)}</span>
               </div>
+
+              {isLoadingSubtitles && (
+                <div className="tas-whisper-loader" role="status" aria-live="polite">
+                  <div className="tas-whisper-loader-left">
+                    <span className="tas-whisper-wave" aria-hidden="true">
+                      <i /><i /><i /><i />
+                    </span>
+                    <span>{subtitleLoadingText || 'Whisper memuat subtitle tambahan baru...'}</span>
+                  </div>
+                  <span className="tas-whisper-badge">
+                    {extendedDeltaSec > 0 ? `+${extendedDeltaSec.toFixed(1)}s` : 'Sync...'}
+                  </span>
+                  <div className="tas-whisper-progress" />
+                </div>
+              )}
+
+              {!isLoadingSubtitles && subtitleLoadedText && (
+                <div className="tas-whisper-loader done" role="status" aria-live="polite">
+                  <div className="tas-whisper-loader-left">
+                    <CheckCircle2 size={14} style={{ color: '#34d399', flexShrink: 0 }} />
+                    <span>{subtitleLoadedText}</span>
+                  </div>
+                  <span className="tas-whisper-badge">Ready</span>
+                </div>
+              )}
 
               <div className="tas-timeline-actions">
                 <button

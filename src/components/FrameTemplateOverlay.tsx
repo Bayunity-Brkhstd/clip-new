@@ -110,11 +110,14 @@ export interface FrameTemplateConfig {
   bottomCenterImageSize: number; // height multiplier in px at base scale
   watermarkLabel: string;
   showWatermarkPill: boolean;
-  // Top-Right Looping Barakah Logo Watermark
+  // Top-Right / Full-Screen Looping WebM Sticker (Barakah default or custom .webm)
   topLogoEnabled?: boolean;
   topLogoSizePct?: number;   // width % of frame (10 - 60)
-  topLogoXPercent?: number;  // offset from right % (-5 - 70)
-  topLogoYPercent?: number;  // offset from top % (-5 - 30)
+  topLogoXPercent?: number;  // offset from right % (-10 - 95)
+  topLogoYPercent?: number;  // offset from top % (-10 - 95)
+  customStickerUrl?: string;
+  customStickerPath?: string;
+  customStickerName?: string;
 }
 
 export const DEFAULT_FRAME_TEMPLATE_CONFIG: FrameTemplateConfig = {
@@ -166,12 +169,14 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
     rectW: number;
     rectH: number;
   } | null>(null);
-  const topLogoActive = Boolean(config.templateId && config.templateId !== 'none' && config.topLogoEnabled !== false);
+  const stickerSrc = config.customStickerUrl || '/logo-overlay-loop/barakah-logo-loop-white.webm';
+  const topLogoActive = Boolean(config.topLogoEnabled !== false);
+  const hasFrame = Boolean(config.templateId && config.templateId !== 'none');
 
   useEffect(() => {
     const v = topLogoVideoRef.current;
     if (!topLogoActive || !v) return;
-    if (v.readyState >= 1 && v.currentTime < 0.6) {
+    if (v.readyState >= 1 && !config.customStickerUrl && v.currentTime < 0.6) {
       try {
         v.currentTime = 1.2;
       } catch {
@@ -181,9 +186,9 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
     v.play().catch(() => {
       // autoplay blocked by browser policy
     });
-  }, [topLogoActive, config.templateId]);
+  }, [topLogoActive, config.templateId, stickerSrc, config.customStickerUrl]);
 
-  if (!config.templateId || config.templateId === 'none') return null;
+  if (!hasFrame && !topLogoActive && !config.bottomCenterImageUrl) return null;
 
   const theme =
     FRAME_TEMPLATE_THEMES.find((t) => t.id === config.templateId) ||
@@ -205,7 +210,7 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
       }}
     >
       {/* Bottom Black Gradient OR Slim Top & Lowered Bottom Curved Ribbon Waves (9:16 & 16:9_landscape only; letterbox uses full rounded-card frame below) */}
-      {!getLetterboxBounds(aspectRatio) && (
+      {hasFrame && !getLetterboxBounds(aspectRatio) && (
         config.templateId === 'bottom_fade' ? (
           <div
             aria-hidden="true"
@@ -266,7 +271,7 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
       )}
 
       {/* Rounded Card Studio Frame with Geometric Pattern for 1:1, 4:3, 16:9 Letterbox & 16:9 Landscape */}
-      {(() => {
+      {hasFrame && (() => {
         const bounds = getLetterboxBounds(aspectRatio);
         if (bounds) {
           const t = bounds.top;
@@ -358,20 +363,21 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
         return null;
       })()}
 
-      {/* Active Looping Logo Watermark (Barakah Logo Loop) - freely draggable full-screen */}
+      {/* Active Looping WebM Sticker (Barakah default or custom .webm) - freely draggable full-screen */}
       {(config.topLogoEnabled !== false) && (
         <video
+          key={stickerSrc}
           ref={topLogoVideoRef}
-          src="/logo-overlay-loop/barakah-logo-loop-white.webm"
+          src={stickerSrc}
           autoPlay
           loop
           muted
           playsInline
           preload="auto"
-          title={onChange ? 'Drag untuk memindahkan logo loop ke seluruh layar' : undefined}
+          title={onChange ? 'Drag untuk memindahkan sticker WebM ke seluruh layar' : undefined}
           onLoadedMetadata={(e) => {
             const v = e.currentTarget;
-            if (v.currentTime < 0.6 && v.duration > 1.5) {
+            if (!config.customStickerUrl && v.currentTime < 0.6 && v.duration > 1.5) {
               try {
                 v.currentTime = 1.2;
               } catch {
@@ -444,7 +450,7 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
       )}
 
       {/* Optional Middle Watermark Pill */}
-      {config.showWatermarkPill && config.watermarkLabel.trim() && (
+      {hasFrame && config.showWatermarkPill && config.watermarkLabel.trim() && (
         <div className="fto-watermark-pill">
           <span className="fto-wm-left">PROPERTY OF</span>
           <span className="fto-wm-right">{config.watermarkLabel}</span>
@@ -452,7 +458,7 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
       )}
 
       {/* Speaker Name Pill (centered gold badge under rounded video card for 1:1/4:3/16:9; bottom-left pill+script for 9:16/landscape) */}
-      {(() => {
+      {hasFrame && (() => {
         const bounds = getLetterboxBounds(aspectRatio);
         if (bounds) {
           if (config.templateId === 'bottom_fade' || !config.speakerText.trim()) return null;

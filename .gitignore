@@ -57,6 +57,7 @@ backend/fontconfig/
 *.mp4
 *.m4a
 *.webm
+!public/tutorial/*.webm
 *.mkv
 
 

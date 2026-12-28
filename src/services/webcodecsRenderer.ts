@@ -1264,10 +1264,11 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     }
   }
 
-  // Preload Active Looping Top-Right Logo Watermark (Barakah Logo Loop)
+  // Preload Active Looping WebM Sticker (custom uploaded .webm or Barakah default)
   let loadedTopLoopLogoVideo: HTMLVideoElement | null = null;
-  if (frameConfig && frameConfig.templateId !== 'none' && frameConfig.topLogoEnabled !== false) {
+  if (frameConfig && frameConfig.topLogoEnabled !== false) {
     try {
+      const stickerSrc = frameConfig.customStickerUrl || '/logo-overlay-loop/barakah-logo-loop-white.webm';
       loadedTopLoopLogoVideo = await new Promise<HTMLVideoElement>((resolve, reject) => {
         const v = document.createElement('video');
         v.crossOrigin = 'anonymous';
@@ -1287,11 +1288,11 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
         };
         v.addEventListener('loadeddata', onReady);
         v.addEventListener('error', onErr);
-        v.src = '/logo-overlay-loop/barakah-logo-loop-white.webm';
+        v.src = stickerSrc;
         v.load();
       });
     } catch (llErr) {
-      console.warn('Could not load top-right loop logo video for WebCodecs render:', llErr);
+      console.warn('Could not load looping WebM sticker for WebCodecs render:', llErr);
     }
   }
 
@@ -1855,8 +1856,8 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
       aspectRatio
     );
 
-    // Draw Active Looping Top-Right Logo Watermark (Barakah Logo Loop)
-    if (loadedTopLoopLogoVideo && frameConfig && frameConfig.templateId !== 'none' && frameConfig.topLogoEnabled !== false) {
+    // Draw Active Looping WebM Sticker (custom or Barakah default)
+    if (loadedTopLoopLogoVideo && frameConfig && frameConfig.topLogoEnabled !== false) {
       const lDur = loadedTopLoopLogoVideo.duration || 9.5;
       const targetLogoTime = lDur > 0 ? (elapsedSec % lDur) : 0;
       if (Math.abs(loadedTopLoopLogoVideo.currentTime - targetLogoTime) > 0.04) {

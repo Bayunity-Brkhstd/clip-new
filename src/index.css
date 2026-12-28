@@ -39,6 +39,9 @@
 /* Creator / Dakwah Frame Templates */
 @import "./styles/frame-templates.css";
 
+/* Modern Clean UI Theme Overrides (FigCraft Design System) */
+@import "./styles/modern-clean-ui.css";
+
 /* Bundled Arabic Font (auto-activated for Arabic subtitles with RTL animation) */
 @font-face {
   font-family: "Noto Naskh Arabic";
@@ -47,3 +50,19 @@
   font-style: normal;
   font-display: swap;
 }
+
+/* Bundled Concat Fonts (SIL OFL / Apache 2.0 from jub0t/Concat concat-text/fonts) */
+@font-face { font-family: "Space Grotesk"; src: url("/fonts/Space Grotesk.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Hanken Grotesk"; src: url("/fonts/Hanken Grotesk.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "DM Serif Display"; src: url("/fonts/DM Serif Display.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Abril Fatface"; src: url("/fonts/Abril Fatface.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Bangers"; src: url("/fonts/Bangers.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Permanent Marker"; src: url("/fonts/Permanent Marker.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Pacifico"; src: url("/fonts/Pacifico.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Lobster"; src: url("/fonts/Lobster.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Caveat Brush"; src: url("/fonts/Caveat Brush.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Staatliches"; src: url("/fonts/Staatliches.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Black Ops One"; src: url("/fonts/Black Ops One.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Londrina Solid"; src: url("/fonts/Londrina Solid.ttf") format("truetype"); font-weight: 900; font-display: swap; }
+@font-face { font-family: "Hammersmith One"; src: url("/fonts/Hammersmith One.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Secular One"; src: url("/fonts/Secular One.ttf") format("truetype"); font-weight: 400; font-display: swap; }

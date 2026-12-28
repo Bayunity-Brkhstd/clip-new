@@ -78,19 +78,46 @@ export type CaptionStyle =
   | 'golden_aura' 
   | 'clean_minimal' 
   | 'none';
-export type CaptionFont = 
-  | 'Outfit' 
-  | 'Montserrat' 
-  | 'Inter' 
-  | 'Impact' 
-  | 'Bebas Neue' 
-  | 'Anton' 
-  | 'Poppins' 
+export type CaptionFont =
+  | 'Outfit'
+  | 'Montserrat'
+  | 'Inter'
+  | 'Impact'
+  | 'Bebas Neue'
+  | 'Anton'
+  | 'Poppins'
   | 'Arial Black'
+  | 'Space Grotesk'
+  | 'Hanken Grotesk'
+  | 'DM Serif Display'
+  | 'Abril Fatface'
+  | 'Bangers'
+  | 'Permanent Marker'
+  | 'Pacifico'
+  | 'Lobster'
+  | 'Caveat Brush'
+  | 'Staatliches'
+  | 'Black Ops One'
+  | 'Londrina Solid'
+  | 'Hammersmith One'
+  | 'Secular One'
   | (string & {});
 export type TitlePosition = 'auto' | 'safe_zone' | 'middle' | 'none';
 export type TitleDurationOption = 'entire' | '3s' | '5s' | '10s';
-export type TitleAnimationOption = 'none' | 'pop_bounce' | 'slide_up' | 'zoom_impact' | 'neon_pulse' | 'type_reveal' | 'fade_clean';
+export type TitleAnimationOption =
+  | 'none'
+  | 'pop_bounce'
+  | 'slide_up'
+  | 'zoom_impact'
+  | 'neon_pulse'
+  | 'type_reveal'
+  | 'fade_clean'
+  | 'concat_pop'
+  | 'concat_bounce'
+  | 'concat_rise'
+  | 'concat_fade'
+  | 'concat_slam'
+  | 'concat_plate';
 export type TitleBoxStyleOption = 'none' | 'pill' | 'highlight_box' | 'neon_bar' | 'quote_card';
 export type SubtitlePositionMode = 'bottom' | 'center';
 export type StreamerPreset = 'none' | 'split_top_cam' | 'pip_corner' | 'dual_face';
@@ -250,6 +277,9 @@ export interface RenderSettings {
     topLogoSizePct?: number;
     topLogoXPercent?: number;
     topLogoYPercent?: number;
+    customStickerUrl?: string;
+    customStickerPath?: string;
+    customStickerName?: string;
   };
 }
 

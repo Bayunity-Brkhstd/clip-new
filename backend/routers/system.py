@@ -277,3 +277,35 @@ def api_update_ytdlp(authorized: bool = Depends(verify_admin_access)):
             detail="Package updates via API are disabled in server / Docker environments."
         )
     return update_ytdlp_package()
+
+
+@router.post("/api/shutdown")
+async def api_shutdown_backend(authorized: bool = Depends(verify_admin_access)):
+    """Terminates the local backend process (and its launched terminal window on Windows)."""
+    if not is_update_allowed():
+        raise HTTPException(
+            status_code=403,
+            detail="Remote shutdown is disabled in server / Docker environments for security."
+        )
+
+    import threading
+
+    def _delayed_exit():
+        import time
+        time.sleep(0.45)
+        try:
+            pid = os.getpid()
+            logger.info(f"Shutdown requested via UI — terminating backend PID {pid}")
+            if os.name == "nt":
+                # Terminate process tree including launcher cmd terminal spawned by start.bat
+                subprocess.Popen(
+                    ["taskkill", "/F", "/T", "/PID", str(pid)],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+        finally:
+            os._exit(0)
+
+    threading.Thread(target=_delayed_exit, daemon=True).start()
+    return {"success": True, "status": "shutting_down", "message": "Backend dimatikan."}

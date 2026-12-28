@@ -3000,8 +3000,40 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     f"\\clip(0,{clip_top},0,{clip_bot})"
                     f"\\t({stagger_ms},{stagger_ms + 650},\\clip(0,{clip_top},{canvas_w},{clip_bot}))"
                 )
-            elif anim_mode == "fade_clean":
+            elif anim_mode == "fade_clean" or anim_mode == "concat_fade":
                 anim_tag = "\\fad(550,550)"
+            elif anim_mode == "concat_pop":
+                anim_tag = (
+                    f"\\fad(80,260)\\fscx70\\fscy70"
+                    f"\\t({stagger_ms},{stagger_ms + 275},\\fscx108\\fscy108)"
+                    f"\\t({stagger_ms + 275},{stagger_ms + 460},\\fscx100\\fscy100)"
+                )
+            elif anim_mode == "concat_bounce":
+                pos_tag = (
+                    f"\\move({center_x},{line_y - 68},{center_x},{line_y},{stagger_ms},{stagger_ms + 310})"
+                )
+                anim_tag = (
+                    f"\\fad(90,260)"
+                    f"\\t({stagger_ms + 310},{stagger_ms + 465},\\fscy92)"
+                    f"\\t({stagger_ms + 465},{stagger_ms + 620},\\fscy100)"
+                )
+            elif anim_mode == "concat_rise":
+                pos_tag = f"\\move({center_x},{line_y + 58},{center_x},{line_y},{stagger_ms},{stagger_ms + 480})"
+                anim_tag = "\\fad(280,260)"
+            elif anim_mode == "concat_slam":
+                anim_tag = (
+                    f"\\fad(60,260)\\fscx155\\fscy155\\blur4"
+                    f"\\t({stagger_ms},{stagger_ms + 240},\\fscx95\\fscy95\\blur0)"
+                    f"\\t({stagger_ms + 240},{stagger_ms + 440},\\fscx100\\fscy100)"
+                )
+            elif anim_mode == "concat_plate":
+                clip_top = max(0, line_y - 24)
+                clip_bot = min(canvas_h, line_y + line_step + 44)
+                anim_tag = (
+                    f"\\fad(90,260)"
+                    f"\\clip(0,{clip_top},0,{clip_bot})"
+                    f"\\t({stagger_ms},{stagger_ms + 520},\\clip(0,{clip_top},{canvas_w},{clip_bot}))"
+                )
 
             events.append(
                 f"Dialogue: 1,0:00:00.00,{end_time_str},TitleStyle,,0,0,0,,{{\\q2\\an8{pos_tag}{box_tag}{anim_tag}}}{t_line}"
@@ -4026,54 +4058,58 @@ def render_clip_to_mp4(
     dur = max(1.0, float(clip_duration))
 
     # 0. Apply Creator / Quote Frame Template Overlay (ribbons, speaker pill, script, bottom-center logo)
+    target_w_fc = 1920 if aspect_ratio == "16:9_landscape" else 1080
+    target_h_fc = 1080 if aspect_ratio == "16:9_landscape" else 1920
     if has_frame_overlay:
         f_idx = input_idx_counter
         input_idx_counter += 1
         extra_input_args.extend(["-i", str(frame_overlay_path)])
-        target_w_fc = 1920 if aspect_ratio == "16:9_landscape" else 1080
-        target_h_fc = 1080 if aspect_ratio == "16:9_landscape" else 1920
         filter_chains.append(f"[{f_idx}:v]scale={target_w_fc}:{target_h_fc}[frame_proc]")
         filter_chains.append(f"{out_video_map}[frame_proc]overlay=0:0[v_with_frame_overlay]")
         out_video_map = "[v_with_frame_overlay]"
 
-        # Auto-overlay active looping Barakah white logo in the top-right corner when frame is active
-        _fc = frame_config if isinstance(frame_config, dict) else {}
-        _top_logo_enabled = _fc.get("topLogoEnabled", True) is not False
+    # 0.5. Overlay Looping WebM Sticker (custom uploaded .webm or default Barakah loop logo)
+    _fc = frame_config if isinstance(frame_config, dict) else {}
+    _top_logo_enabled = _fc.get("topLogoEnabled", True) is not False
+    _custom_sticker_path = str(_fc.get("customStickerPath") or "").strip()
+    if _custom_sticker_path and os.path.exists(_custom_sticker_path):
+        loop_logo_path = Path(_custom_sticker_path)
+    else:
         loop_logo_path = Path(__file__).resolve().parent.parent / "public" / "logo-overlay-loop" / "barakah-logo-loop-white.webm"
-        if _top_logo_enabled and loop_logo_path.exists():
-            ll_idx = input_idx_counter
-            input_idx_counter += 1
-            extra_input_args.extend(["-c:v", "libvpx-vp9", "-stream_loop", "-1", "-i", str(loop_logo_path)])
-            _sz_pct = max(10.0, min(60.0, float(_fc.get("topLogoSizePct", 26.0) or 26.0))) / 100.0
-            _rx_pct = max(-10.0, min(95.0, float(_fc.get("topLogoXPercent", 2.0) if _fc.get("topLogoXPercent") is not None else 2.0))) / 100.0
-            _ty_pct = max(-10.0, min(95.0, float(_fc.get("topLogoYPercent", 0.5) if _fc.get("topLogoYPercent") is not None else 0.5))) / 100.0
-            ll_w = int(round(target_w_fc * _sz_pct))
-            ll_pad_r = int(round(target_w_fc * _rx_pct))
-            ll_pad_t = int(round(target_h_fc * _ty_pct))
-            filter_chains.append(f"[{ll_idx}:v]format=rgba,scale={ll_w}:-1[loop_logo_proc]")
-            filter_chains.append(
-                f"{out_video_map}[loop_logo_proc]overlay=x=W-w-{ll_pad_r}:y={ll_pad_t}:shortest=1[v_with_loop_logo]"
-            )
-            out_video_map = "[v_with_loop_logo]"
+    if _top_logo_enabled and frame_config and loop_logo_path.exists():
+        ll_idx = input_idx_counter
+        input_idx_counter += 1
+        extra_input_args.extend(["-c:v", "libvpx-vp9", "-stream_loop", "-1", "-i", str(loop_logo_path)])
+        _sz_pct = max(10.0, min(60.0, float(_fc.get("topLogoSizePct", 26.0) or 26.0))) / 100.0
+        _rx_pct = max(-10.0, min(95.0, float(_fc.get("topLogoXPercent", 2.0) if _fc.get("topLogoXPercent") is not None else 2.0))) / 100.0
+        _ty_pct = max(-10.0, min(95.0, float(_fc.get("topLogoYPercent", 0.5) if _fc.get("topLogoYPercent") is not None else 0.5))) / 100.0
+        ll_w = int(round(target_w_fc * _sz_pct))
+        ll_pad_r = int(round(target_w_fc * _rx_pct))
+        ll_pad_t = int(round(target_h_fc * _ty_pct))
+        filter_chains.append(f"[{ll_idx}:v]format=rgba,scale={ll_w}:-1[loop_logo_proc]")
+        filter_chains.append(
+            f"{out_video_map}[loop_logo_proc]overlay=x=W-w-{ll_pad_r}:y={ll_pad_t}:shortest=1[v_with_loop_logo]"
+        )
+        out_video_map = "[v_with_loop_logo]"
 
-        # Burn ASS subtitles ABOVE the frame overlay so subtitles placed below 1:1/4:3/16:9 cards are always visible
-        if ass_subtitles_path and os.path.exists(ass_subtitles_path):
-            has_dialogue = False
-            try:
-                with open(ass_subtitles_path, "r", encoding="utf-8", errors="ignore") as f_ass:
-                    has_dialogue = any(line.strip().startswith("Dialogue:") for line in f_ass)
-            except Exception:
-                has_dialogue = True
-            if has_dialogue:
-                raw_ass = str(Path(ass_subtitles_path).resolve()).replace("\\", "/")
-                escaped_ass = raw_ass.replace(":", "\\:").replace("'", "'\\''")
-                if FONTS_DIR.exists() and (any(FONTS_DIR.glob("*.ttf")) or any(FONTS_DIR.glob("*.otf")) or any(FONTS_DIR.glob("*.woff*"))):
-                    raw_fonts = str(FONTS_DIR.resolve()).replace("\\", "/")
-                    escaped_fonts = raw_fonts.replace("'", "'\\''").replace(":", "\\:")
-                    filter_chains.append(f"{out_video_map}subtitles=filename='{escaped_ass}':fontsdir='{escaped_fonts}'[v_with_sub_over_frame]")
-                else:
-                    filter_chains.append(f"{out_video_map}subtitles=filename='{escaped_ass}'[v_with_sub_over_frame]")
-                out_video_map = "[v_with_sub_over_frame]"
+    # Burn ASS subtitles ABOVE the frame overlay so subtitles placed below 1:1/4:3/16:9 cards are always visible
+    if has_frame_overlay and ass_subtitles_path and os.path.exists(ass_subtitles_path):
+        has_dialogue = False
+        try:
+            with open(ass_subtitles_path, "r", encoding="utf-8", errors="ignore") as f_ass:
+                has_dialogue = any(line.strip().startswith("Dialogue:") for line in f_ass)
+        except Exception:
+            has_dialogue = True
+        if has_dialogue:
+            raw_ass = str(Path(ass_subtitles_path).resolve()).replace("\\", "/")
+            escaped_ass = raw_ass.replace(":", "\\:").replace("'", "'\\''")
+            if FONTS_DIR.exists() and (any(FONTS_DIR.glob("*.ttf")) or any(FONTS_DIR.glob("*.otf")) or any(FONTS_DIR.glob("*.woff*"))):
+                raw_fonts = str(FONTS_DIR.resolve()).replace("\\", "/")
+                escaped_fonts = raw_fonts.replace("'", "'\\''").replace(":", "\\:")
+                filter_chains.append(f"{out_video_map}subtitles=filename='{escaped_ass}':fontsdir='{escaped_fonts}'[v_with_sub_over_frame]")
+            else:
+                filter_chains.append(f"{out_video_map}subtitles=filename='{escaped_ass}'[v_with_sub_over_frame]")
+            out_video_map = "[v_with_sub_over_frame]"
 
     # 1. Apply Title Overlay (Full-Color Emojis & Styled Title Boxes) with CapCut-style animation
     if title_overlay_path and os.path.exists(title_overlay_path):
@@ -4132,6 +4168,35 @@ def render_clip_to_mp4(
                 t_filters.append(f"fade=t=in:st=0:d=0.30:alpha=1")
                 ox = "0"
                 oy = "'5*sin(2*PI*t*0.9)'"
+            elif anim_mode == "concat_pop":
+                t_filters.append(f"fade=t=in:st=0:d={min(0.20, a_dur * 0.4):.2f}:alpha=1")
+                ox = "0"
+                d1 = a_dur * 0.60
+                oy = f"'if(lt(t,{d1:.2f}),26*(1-t/{d1:.2f})-10*(t/{d1:.2f}),if(lt(t,{a_dur:.2f}),-10*(1-(t-{d1:.2f})/{max(0.05, a_dur - d1):.2f}),0))'"
+            elif anim_mode == "concat_bounce":
+                t_filters.append(f"fade=t=in:st=0:d={min(0.18, a_dur * 0.3):.2f}:alpha=1")
+                ox = "0"
+                d1 = a_dur * 0.50
+                d2 = a_dur * 0.75
+                oy = (
+                    f"'if(lt(t,{d1:.2f}),-85*(1-t/{d1:.2f}),"
+                    f"if(lt(t,{d2:.2f}),-24*sin(PI*(t-{d1:.2f})/{max(0.05, d2 - d1):.2f}),0))'"
+                )
+            elif anim_mode == "concat_rise":
+                t_filters.append(f"fade=t=in:st=0:d={min(0.32, a_dur * 0.65):.2f}:alpha=1")
+                ox = "0"
+                oy = f"'if(lt(t,{a_dur:.2f}),(1-pow(1-t/{a_dur:.2f},3))*65,0)'"
+            elif anim_mode == "concat_fade":
+                t_filters.append(f"fade=t=in:st=0:d={max(0.35, a_dur):.2f}:alpha=1")
+                ox, oy = "0", "0"
+            elif anim_mode == "concat_slam":
+                t_filters.append(f"fade=t=in:st=0:d={min(0.15, a_dur * 0.3):.2f}:alpha=1")
+                ox = "0"
+                oy = f"'if(lt(t,{a_dur:.2f}),-55*pow(1-t/{a_dur:.2f},2),0)'"
+            elif anim_mode == "concat_plate":
+                t_filters.append(f"fade=t=in:st=0:d={min(0.24, a_dur * 0.45):.2f}:alpha=1")
+                ox = f"'if(lt(t,{a_dur:.2f}),-(1-pow(1-t/{a_dur:.2f},3))*240,0)'"
+                oy = "0"
             else:
                 ox, oy = "0", "0"
 

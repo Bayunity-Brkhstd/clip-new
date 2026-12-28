@@ -1,5 +1,5 @@
-import React from 'react';
-import { Award, Bookmark, Check, RefreshCw, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Award, Bookmark, Check, Menu, PlayCircle, RefreshCw, Trash2, X } from 'lucide-react';
 import { LanguageSwitcher } from '../LanguageSwitcher';
 import { useLanguage } from '../../locales';
 
@@ -27,6 +27,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onOpenCreditModal,
 }) => {
   const { t } = useLanguage();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
 
   return (
     <>
@@ -74,32 +76,63 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             <div className="header-nav">
               <button
                 type="button"
-                className={`header-nav-btn${hasCookies ? ' cookies-active' : ''}`}
-                onClick={onOpenCookiesModal}
-                title={hasCookies ? t.header.cookiesTooltipActive : t.header.cookiesTooltipSetup}
+                className={`header-menu-trigger ${menuOpen ? 'active' : ''}`}
+                onClick={() => setMenuOpen(v => !v)}
+                aria-expanded={menuOpen}
+                aria-label="Buka menu utilitas"
+                title="Menu Utilitas (Cookies, Temp, Pembaruan, Bahasa, Credits)"
               >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Bookmark size={13} /> {t.header.cookiesBtn}
+                {hasCookies && <span className="header-menu-dot" aria-hidden="true" />}
+                {menuOpen ? <X size={16} /> : <Menu size={16} />}
+                <span>Menu</span>
+              </button>
+            </div>
+          </header>
+        </div>
+      </div>
+
+      {/* Right-Edge Slide-Over Utility Menu Panel */}
+      {menuOpen && (
+        <>
+          <div
+            className="header-drawer-backdrop"
+            onClick={() => setMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="header-right-drawer" aria-label="Menu Pengaturan & Utilitas">
+            <div className="header-drawer-head">
+              <span className="header-drawer-title">Menu Utilitas</span>
+              <button
+                type="button"
+                className="header-drawer-close"
+                onClick={() => setMenuOpen(false)}
+                aria-label="Tutup menu"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div className="header-drawer-list">
+              <button
+                type="button"
+                className={`header-drawer-item ${hasCookies ? 'is-active-ok' : ''}`}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenCookiesModal();
+                }}
+              >
+                <span className="header-drawer-item-left">
+                  <Bookmark size={15} />
+                  <span>{t.header.cookiesBtn}</span>
                 </span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                <span className="header-drawer-status">
                   {hasCookies ? (
                     <>
-                      <Check size={12} style={{ color: '#00ff66' }} />
-                      <span style={{ color: '#00ff66' }}>{t.header.cookiesStatusActive}</span>
+                      <Check size={12} style={{ color: '#34d399' }} />
+                      <span style={{ color: '#34d399' }}>{t.header.cookiesStatusActive}</span>
                     </>
                   ) : (
-                    <>
-                      <span
-                        style={{
-                          width: 6,
-                          height: 6,
-                          borderRadius: '50%',
-                          background: 'var(--text-muted)',
-                          display: 'inline-block',
-                        }}
-                      />
-                      <span>{t.header.cookiesStatusSetup}</span>
-                    </>
+                    <span>{t.header.cookiesStatusSetup}</span>
                   )}
                 </span>
               </button>
@@ -107,13 +140,16 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               {allowAppUpdates && (
                 <button
                   type="button"
-                  className="header-nav-btn"
-                  onClick={onOpenGlobalClearModal}
+                  className="header-drawer-item"
                   disabled={isClearingGlobalTemp}
-                  title={t.header.clearTempTooltip}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenGlobalClearModal();
+                  }}
                 >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <Trash2 size={13} /> {isClearingGlobalTemp ? t.header.clearingTempBtn : t.header.clearTempBtn}
+                  <span className="header-drawer-item-left">
+                    <Trash2 size={15} />
+                    <span>{isClearingGlobalTemp ? t.header.clearingTempBtn : t.header.clearTempBtn}</span>
                   </span>
                 </button>
               )}
@@ -121,31 +157,114 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               {allowAppUpdates && (
                 <button
                   type="button"
-                  className="header-nav-btn"
-                  onClick={onOpenUpdateModal}
-                  title={t.header.updateBtnTooltip}
+                  className="header-drawer-item"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenUpdateModal();
+                  }}
                 >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <RefreshCw size={13} /> {t.header.updateBtn}
+                  <span className="header-drawer-item-left">
+                    <RefreshCw size={15} />
+                    <span>{t.header.updateBtn}</span>
                   </span>
                 </button>
               )}
 
-              <LanguageSwitcher />
+              <div className="header-drawer-divider" />
+
+              <div className="header-drawer-lang-row">
+                <span className="header-drawer-lang-label">Bahasa</span>
+                <LanguageSwitcher />
+              </div>
+
+              <div className="header-drawer-divider" />
 
               <button
                 type="button"
-                className="header-nav-btn"
-                onClick={onOpenCreditModal}
-                title="Penghargaan & Kredit Pengembang (credit.md)"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', borderColor: 'rgba(0, 240, 255, 0.35)', color: '#00f0ff' }}
+                className="header-drawer-item"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setTutorialOpen(true);
+                }}
               >
-                <Award size={13} /> Credits
+                <span className="header-drawer-item-left">
+                  <PlayCircle size={15} style={{ color: '#60a5fa' }} />
+                  <span>Tutorial Auto Clipper</span>
+                </span>
+                <span className="header-drawer-status" style={{ color: '#60a5fa' }}>
+                  WebM
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="header-drawer-item is-accent"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenCreditModal();
+                }}
+              >
+                <span className="header-drawer-item-left">
+                  <Award size={15} />
+                  <span>Credits &amp; Mindmap</span>
+                </span>
               </button>
             </div>
-          </header>
+          </aside>
+        </>
+      )}
+
+      {/* Embedded WebM Tutorial Modal */}
+      {tutorialOpen && (
+        <div
+          className="header-drawer-backdrop"
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.25rem', zIndex: 9995 }}
+          onClick={() => setTutorialOpen(false)}
+        >
+          <div
+            className="tutorial-video-modal"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Tutorial Penggunaan Auto Clipper Studio"
+          >
+            <div className="header-drawer-head" style={{ padding: '0 0 0.75rem', marginBottom: '0.75rem' }}>
+              <div>
+                <div className="header-drawer-title" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <PlayCircle size={16} style={{ color: '#60a5fa' }} />
+                  Tutorial Auto Clipper Studio (UI Terbaru)
+                </div>
+                <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: 2 }}>
+                  Panduan singkat 24 detik · Format WebM VP9 (1280×720)
+                </div>
+              </div>
+              <button
+                type="button"
+                className="header-drawer-close"
+                onClick={() => setTutorialOpen(false)}
+                aria-label="Tutup tutorial"
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <video
+              src="/tutorial/auto-clipper-tutorial.webm"
+              controls
+              autoPlay
+              loop
+              playsInline
+              style={{
+                width: '100%',
+                aspectRatio: '16 / 9',
+                borderRadius: 10,
+                background: '#080a0f',
+                border: '1px solid #1e2330',
+                display: 'block',
+              }}
+            />
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 };

@@ -1,96 +1,101 @@
 :root {
   /* ==========================================================================
-     CHEAT CLIP PRO - DESIGN SYSTEM TOKENS (Cyberpunk Brutalist)
+     CHEAT CLIP PRO - MODERN CLEAN UI DESIGN TOKENS (FigCraft Synced)
      ========================================================================== */
 
-  /* --- TYPOGRAPHY (Strict Single Source of Truth) --- */
+  /* --- TYPOGRAPHY --- */
   --font-mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
   font-family: var(--font-sans);
-  line-height: 1.6;
+  line-height: 1.55;
   font-weight: 400;
 
   color-scheme: dark;
-  color: #f5f5f7;
-  background-color: #060608;
+  color: #f1f5f9;
+  background-color: #0b0d12;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  /* --- SURFACES (Deep Pitch Black & Dark Charcoal) --- */
-  --bg-main: #060608;          /* Deepest solid pitch black */
-  --bg-surface: #0a0a0f;       /* Solid charcoal terminal card surface */
-  --bg-surface-elevated: #070c16; /* Elevated card surface */
-  --bg-surface-hover: #121118; /* Interactive hover card surface */
-  --bg-input: #08080c;         /* Input field background */
+  /* --- SURFACES (FigCraft Modern Slate Dark) --- */
+  --bg-main: #0b0d12;            /* Main canvas background */
+  --bg-surface: #13161f;         /* Primary card & panel surface */
+  --bg-surface-elevated: #191d28;/* Elevated cards, bars & controls */
+  --bg-surface-hover: #202534;   /* Interactive hover surface */
+  --bg-input: #0f1420;           /* Input & textarea well */
 
   /* --- BORDERS & ACCENTS --- */
-  --border-color: #201e2c;     /* Subtle precision cyber border */
-  --border-muted: #181524;     /* Muted secondary border */
-  --border-active: #2e2942;    /* Active card border */
-  --border-glow: rgba(0, 240, 255, 0.4);
-  --border-color-glow: rgba(0, 240, 255, 0.5);
+  --border-color: #202534;       /* Crisp subtle border */
+  --border-muted: #182032;       /* Muted divider */
+  --border-active: #2d3c5c;      /* Focused/active border */
+  --border-glow: rgba(59, 130, 246, 0.35);
+  --border-color-glow: rgba(56, 189, 248, 0.45);
 
-  /* --- PRIMARY & BRAND NEONS (Blue Neon Theme) --- */
-  --primary: #00f0ff;          /* Electric Cyan / Blue Neon */
-  --primary-hover: #38bdf8;    /* Bright Sky Neon highlight */
-  --primary-glow: rgba(0, 240, 255, 0.5);
+  /* --- PRIMARY & BRAND ACCENTS (Modern Clean Blue + Sky) --- */
+  --primary: #3b82f6;            /* Clean Royal Blue */
+  --primary-hover: #38bdf8;      /* Bright Sky Blue highlight */
+  --primary-glow: rgba(59, 130, 246, 0.35);
 
-  --secondary: #0088ff;        /* Deep Electric Blue */
-  --secondary-glow: rgba(0, 136, 255, 0.4);
+  --secondary: #8b5cf6;          /* Soft Violet accent */
+  --secondary-glow: rgba(139, 92, 246, 0.3);
 
-  /* --- SATURATED NEON TIERS & STATUSES --- */
-  --neon-cyan: #00f0ff;        /* Electric Cyan (Timestamps / Med-tier) */
-  --neon-cyan-glow: rgba(0, 240, 255, 0.45);
+  /* --- SEMANTIC TIERS & STATUSES --- */
+  --neon-cyan: #38bdf8;          /* Sky Cyan (Timestamps / Active info) */
+  --neon-cyan-glow: rgba(56, 189, 248, 0.32);
 
-  --neon-orange: #ff6600;      /* Fire Orange (High-tier Virality / Terbakar) */
-  --neon-orange-glow: rgba(255, 102, 0, 0.45);
+  --neon-orange: #f59e0b;        /* Warm Amber (High-tier Virality / Alerts) */
+  --neon-orange-glow: rgba(245, 158, 11, 0.32);
 
-  --neon-green: #00ff66;       /* Neon Lime (Low-tier Virality / JSON Download) */
-  --neon-green-glow: rgba(0, 255, 102, 0.45);
-  --accent: #00ff66;
-  --accent-glow: rgba(0, 255, 102, 0.35);
+  --neon-green: #10b981;         /* Clean Emerald (Success / Active / Ready) */
+  --neon-green-glow: rgba(16, 185, 129, 0.32);
+  --accent: #10b981;
+  --accent-glow: rgba(16, 185, 129, 0.28);
 
-  --neon-yellow: #ffea00;      /* Electric Amber / Yellow (SRT / Notices) */
-  --neon-yellow-glow: rgba(255, 234, 0, 0.45);
+  --neon-yellow: #f59e0b;        /* Warm Amber */
+  --neon-yellow-glow: rgba(245, 158, 11, 0.32);
 
-  --neon-red: #ff3366;         /* Crimson / Danger / Unmark */
-  --neon-red-glow: rgba(255, 51, 102, 0.45);
+  --neon-red: #f43f5e;           /* Clean Rose Danger */
+  --neon-red-glow: rgba(244, 63, 94, 0.32);
 
-  --accent-red: #ff1e27;       /* Terminal Red */
-  --accent-red-glow: rgba(255, 30, 39, 0.35);
+  --accent-red: #f43f5e;         /* Clean Rose Red */
+  --accent-red-glow: rgba(244, 63, 94, 0.28);
 
   /* --- TEXT CONTRAST TOKENS --- */
-  --text-primary: #f8fafc;     /* High contrast white */
-  --text-secondary: #94a3b8;   /* Readable muted text */
-  --text-muted: #64748b;       /* Dim labels & hints */
-  --text-disabled: #475569;    /* Disabled text */
+  --text-primary: #f1f5f9;       /* Crisp slate-white */
+  --text-secondary: #94a3b8;     /* Balanced secondary */
+  --text-muted: #64748b;         /* Subtle hints & metadata */
+  --text-disabled: #475569;      /* Disabled text */
 
   /* --- STATUS & ALERTS --- */
   --status-warning: #f59e0b;
-  --status-warning-glow: rgba(245, 158, 11, 0.45);
+  --status-warning-glow: rgba(245, 158, 11, 0.32);
   --status-warning-bg: rgba(245, 158, 11, 0.12);
   --status-success: #10b981;
-  --status-success-glow: rgba(16, 185, 129, 0.45);
+  --status-success-glow: rgba(16, 185, 129, 0.32);
   --status-success-bg: rgba(16, 185, 129, 0.12);
-  --status-error: #ff1e27;
-  --status-error-glow: rgba(255, 30, 39, 0.45);
-  --status-error-bg: rgba(255, 30, 39, 0.15);
-  --status-info: #00f0ff;
-  --status-info-glow: rgba(0, 240, 255, 0.45);
-  --status-info-bg: rgba(0, 240, 255, 0.1);
+  --status-error: #f43f5e;
+  --status-error-glow: rgba(244, 63, 94, 0.32);
+  --status-error-bg: rgba(244, 63, 94, 0.12);
+  --status-info: #38bdf8;
+  --status-info-glow: rgba(56, 189, 248, 0.32);
+  --status-info-bg: rgba(56, 189, 248, 0.1);
 
-  /* --- RADIUS TOKENS (Brutalist Sharp Default) --- */
+  /* --- RADIUS TOKENS (Modern Clean Rounded) --- */
   --radius-sharp: 0px;
-  --radius-sm: 4px;
+  --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
+  --radius-xl: 14px;
   --radius-full: 9999px;
 
+  /* --- SHADOWS --- */
+  --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.28);
+  --shadow-elevated: 0 10px 30px rgba(0, 0, 0, 0.38);
+
   /* --- MOTION --- */
-  --transition-fast: all 0.12s cubic-bezier(0.16, 1, 0.3, 1);
-  --transition-smooth: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-fast: all 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-smooth: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }

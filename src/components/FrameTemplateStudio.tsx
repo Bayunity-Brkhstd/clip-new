@@ -1,5 +1,5 @@
-import React, { useRef } from 'react';
-import { Frame, RotateCcw, Upload, Trash2 } from 'lucide-react';
+import React from 'react';
+import { Frame, RotateCcw } from 'lucide-react';
 import {
   DEFAULT_FRAME_TEMPLATE_CONFIG,
   FRAME_TEMPLATE_THEMES,
@@ -15,26 +15,11 @@ export const FrameTemplateStudio: React.FC<FrameTemplateStudioProps> = ({
   config,
   onChange,
 }) => {
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-
   const update = <K extends keyof FrameTemplateConfig>(
     key: K,
     value: FrameTemplateConfig[K]
   ) => {
     onChange({ ...config, [key]: value });
-  };
-
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        update('bottomCenterImageUrl', reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
   };
 
   const active = config.templateId !== 'none';
@@ -48,7 +33,7 @@ export const FrameTemplateStudio: React.FC<FrameTemplateStudioProps> = ({
             Template Frame Kreator / Quote
           </span>
           <div className="fts-subtitle">
-            Pilih gaya frame pita ramping &amp; upload logo di bawah tengah
+            Pilih gaya frame pita ramping &amp; label pembicara (Sticker &amp; Logo Loop ada di menu <strong>Sticker &amp; WM</strong>)
           </div>
         </div>
         {active && (
@@ -135,145 +120,6 @@ export const FrameTemplateStudio: React.FC<FrameTemplateStudioProps> = ({
                 </div>
               </>
             )}
-
-            {/* Upload Image / Logo Bawah Tengah */}
-            <div className="fts-field full">
-              <div className="fts-label-row">
-                <label className="fts-label">Logo / Gambar Bawah Tengah</label>
-                {config.bottomCenterImageUrl && (
-                  <button
-                    type="button"
-                    className="fts-clear-btn"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', color: '#f87171' }}
-                    onClick={() => update('bottomCenterImageUrl', '')}
-                  >
-                    <Trash2 size={11} /> Hapus Gambar
-                  </button>
-                )}
-              </div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleImageUpload}
-                style={{ display: 'none' }}
-              />
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="fts-upload-btn"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload size={13} />
-                  {config.bottomCenterImageUrl ? 'Ganti Gambar' : 'Upload Gambar (PNG/JPG/WebP)'}
-                </button>
-                {config.bottomCenterImageUrl && (
-                  <>
-                    <img
-                      src={config.bottomCenterImageUrl}
-                      alt="Logo preview"
-                      className="fts-logo-thumb"
-                    />
-                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.7rem', color: '#cbd5e1' }}>
-                      Ukuran:
-                      <input
-                        type="range"
-                        min={16}
-                        max={64}
-                        value={config.bottomCenterImageSize}
-                        onChange={(e) => update('bottomCenterImageSize', Number(e.target.value))}
-                        style={{ accentColor: '#f0b429', width: 96 }}
-                      />
-                      <span>{config.bottomCenterImageSize}px</span>
-                    </label>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Top-Right Looping Logo Controls (Position & Size) */}
-            <div className="fts-field full" style={{ background: 'rgba(6, 14, 18, 0.72)', border: '1px solid rgba(240, 180, 41, 0.25)', borderRadius: 8, padding: '0.6rem 0.7rem' }}>
-              <div className="fts-label-row" style={{ marginBottom: '0.45rem' }}>
-                <label className="fts-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', color: '#f0b429' }}>
-                  <input
-                    type="checkbox"
-                    checked={config.topLogoEnabled !== false}
-                    onChange={(e) => update('topLogoEnabled', e.target.checked)}
-                    style={{ accentColor: '#f0b429' }}
-                  />
-                  Logo Loop Bergerak (Barakah) — Geser Bebas
-                </label>
-                <button
-                  type="button"
-                  className="fts-clear-btn"
-                  onClick={() =>
-                    onChange({
-                      ...config,
-                      topLogoEnabled: true,
-                      topLogoSizePct: 26,
-                      topLogoXPercent: 2,
-                      topLogoYPercent: 0.5,
-                    })
-                  }
-                >
-                  Reset
-                </button>
-              </div>
-              {config.topLogoEnabled !== false && (
-                <>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.55rem' }}>
-                    <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', fontSize: '0.67rem', color: '#cbd5e1' }}>
-                      <span style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Ukuran</span>
-                        <strong style={{ color: '#f0b429' }}>{config.topLogoSizePct ?? 26}%</strong>
-                      </span>
-                      <input
-                        type="range"
-                        min={10}
-                        max={60}
-                        step={1}
-                        value={config.topLogoSizePct ?? 26}
-                        onChange={(e) => update('topLogoSizePct', Number(e.target.value))}
-                        style={{ accentColor: '#f0b429', width: '100%' }}
-                      />
-                    </label>
-                    <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', fontSize: '0.67rem', color: '#cbd5e1' }}>
-                      <span style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Kanan → Kiri</span>
-                        <strong style={{ color: '#f0b429' }}>{config.topLogoXPercent ?? 2}%</strong>
-                      </span>
-                      <input
-                        type="range"
-                        min={-10}
-                        max={95}
-                        step={0.5}
-                        value={config.topLogoXPercent ?? 2}
-                        onChange={(e) => update('topLogoXPercent', Number(e.target.value))}
-                        style={{ accentColor: '#f0b429', width: '100%' }}
-                      />
-                    </label>
-                    <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', fontSize: '0.67rem', color: '#cbd5e1' }}>
-                      <span style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Atas → Bawah</span>
-                        <strong style={{ color: '#f0b429' }}>{config.topLogoYPercent ?? 0.5}%</strong>
-                      </span>
-                      <input
-                        type="range"
-                        min={-10}
-                        max={95}
-                        step={0.5}
-                        value={config.topLogoYPercent ?? 0.5}
-                        onChange={(e) => update('topLogoYPercent', Number(e.target.value))}
-                        style={{ accentColor: '#f0b429', width: '100%' }}
-                      />
-                    </label>
-                  </div>
-                  <div style={{ fontSize: '0.63rem', color: '#94a3b8', marginTop: '0.35rem' }}>
-                    Tips: Logo bergerak ini juga bisa langsung <strong>di-drag &amp; digeser</strong> bebas ke seluruh layar pada Live Preview.
-                  </div>
-                </>
-              )}
-            </div>
 
             {/* Optional Watermark Pill Tengah */}
             <div className="fts-field full">

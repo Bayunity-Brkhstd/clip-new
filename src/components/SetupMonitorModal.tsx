@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Cpu, Download, RefreshCw, X, Terminal, CheckCircle2 } from 'lucide-react';
+import { Cpu, Download, RefreshCw, X, Terminal, KeyRound, Plus, Trash2, Eye, EyeOff, Power } from 'lucide-react';
 import styles from './SetupMonitorModal.module.css';
 
 interface SetupItem {
@@ -32,6 +32,22 @@ interface InstallStatusPayload {
   error: string | null;
 }
 
+const GEMINI_KEYS_STORAGE = 'cheat_clip_gemini_api_key';
+const MAX_GEMINI_KEYS = 10;
+
+function parseKeys(raw: string): string[] {
+  return raw
+    .split(/[,\n]+/)
+    .map((k) => k.trim())
+    .filter(Boolean)
+    .slice(0, MAX_GEMINI_KEYS);
+}
+
+function maskKey(key: string): string {
+  if (key.length <= 12) return `${key.slice(0, 4)}...${key.slice(-2)}`;
+  return `${key.slice(0, 6)}...${key.slice(-4)}`;
+}
+
 export const SetupMonitorModal: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [hasAutoChecked, setHasAutoChecked] = useState(false);
@@ -45,8 +61,62 @@ export const SetupMonitorModal: React.FC = () => {
     error: null,
   });
   const [offlineError, setOfflineError] = useState<string | null>(null);
+
+  // Gemini Multi-Key Rotator state (synced with localStorage & useSourceForm)
+  const [geminiKeys, setGeminiKeys] = useState<string[]>(() => {
+    try {
+      return parseKeys(localStorage.getItem(GEMINI_KEYS_STORAGE) || '');
+    } catch {
+      return [];
+    }
+  });
+  const [addingKey, setAddingKey] = useState(false);
+  const [newKeyInput, setNewKeyInput] = useState('');
+  const [revealedIdx, setRevealedIdx] = useState<number | null>(null);
+
   const logBoxRef = useRef<HTMLDivElement | null>(null);
   const pollRef = useRef<number | null>(null);
+
+  const syncGeminiKeys = useCallback((next: string[]) => {
+    const clean = next.map((k) => k.trim()).filter(Boolean).slice(0, MAX_GEMINI_KEYS);
+    setGeminiKeys(clean);
+    const joined = clean.join(',');
+    try {
+      localStorage.setItem(GEMINI_KEYS_STORAGE, joined);
+      window.dispatchEvent(new CustomEvent('cheat-clip-gemini-keys-updated', { detail: joined }));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    try {
+      setGeminiKeys(parseKeys(localStorage.getItem(GEMINI_KEYS_STORAGE) || ''));
+    } catch {
+      // ignore
+    }
+  }, [isOpen]);
+
+  const handleAddKeySubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const incoming = parseKeys(newKeyInput);
+    if (!incoming.length) return;
+    const merged = [...geminiKeys];
+    for (const k of incoming) {
+      if (!merged.includes(k) && merged.length < MAX_GEMINI_KEYS) {
+        merged.push(k);
+      }
+    }
+    syncGeminiKeys(merged);
+    setNewKeyInput('');
+    setAddingKey(false);
+  };
+
+  const handleRemoveKey = (idx: number) => {
+    syncGeminiKeys(geminiKeys.filter((_, i) => i !== idx));
+    if (revealedIdx === idx) setRevealedIdx(null);
+  };
 
   const fetchStatus = useCallback(async (allowAutoOpen: boolean = false) => {
     setLoading(true);
@@ -94,7 +164,15 @@ export const SetupMonitorModal: React.FC = () => {
 
   useEffect(() => {
     fetchStatus(true);
-    return () => stopPolling();
+    const onOpenRequest = () => {
+      setIsOpen(true);
+      fetchStatus(false);
+    };
+    window.addEventListener('cheat-clip-open-setup-modal', onOpenRequest);
+    return () => {
+      window.removeEventListener('cheat-clip-open-setup-modal', onOpenRequest);
+      stopPolling();
+    };
   }, [fetchStatus, stopPolling]);
 
   useEffect(() => {
@@ -119,63 +197,58 @@ export const SetupMonitorModal: React.FC = () => {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       pollInstallStatus();
-    } catch (err: any) {
-      setInstallState({
+    } catch (e: any) {
+      setInstallState((prev) => ({
+        ...prev,
         running: false,
-        target,
         status: 'error',
-        logs: [`[ERROR] Gagal memulai instalasi: ${err?.message || err}`],
-        error: String(err),
-      });
+        error: e?.message || 'Gagal memulai instalasi.',
+        logs: [...prev.logs, `[ERROR] ${e?.message || 'Gagal memulai instalasi.'}`],
+      }));
     }
   };
 
+  const allCoreReady = Boolean(statusData?.core_ready);
   const pct = statusData && statusData.total > 0
     ? Math.round((statusData.ready_count / statusData.total) * 100)
     : 0;
 
-  const fabDotClass = !statusData
-    ? styles.dotWarn
-    : statusData.core_ready
-      ? styles.dotReady
-      : styles.dotMissing;
-
   return (
     <>
-      {/* Floating Monitor Pill (Always accessible in bottom-right corner) */}
+      {/* Floating Monitor Pill */}
       <button
         type="button"
-        className={`${styles.fabPill} ${statusData && !statusData.core_ready ? styles.fabMissing : ''}`}
+        className={`${styles.fab} ${offlineError ? styles.fabWarn : !allCoreReady && hasAutoChecked ? styles.fabWarn : ''}`}
         onClick={() => {
           setIsOpen(true);
           fetchStatus(false);
         }}
-        title="Buka Setup Installer & Monitor Mesin"
+        title="Buka Panel Monitor Mesin & Gemini API Key"
       >
-        <span className={`${styles.dot} ${fabDotClass}`} />
-        <Cpu size={14} style={{ color: '#00f0ff' }} />
+        <span className={`${styles.fabDot} ${offlineError ? styles.dotRed : allCoreReady ? styles.dotGreen : styles.dotAmber}`} />
+        <Cpu size={14} />
         <span>
-          {loading && !hasAutoChecked
-            ? 'Cek Mesin...'
+          {offlineError
+            ? 'Backend Offline'
             : statusData
               ? `Mesin ${statusData.ready_count}/${statusData.total}`
               : 'Monitor Mesin'}
         </span>
       </button>
 
-      {/* Floating Setup & Engine Monitor Overlay */}
       {isOpen && (
-        <div className={styles.overlay} onClick={() => !installState.running && setIsOpen(false)}>
-          <div className={styles.card} onClick={(e) => e.stopPropagation()}>
+        <div className={styles.overlay} onClick={() => setIsOpen(false)}>
+          <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+            {/* Header */}
             <div className={styles.header}>
               <div className={styles.headerLeft}>
                 <div className={styles.iconBox}>
                   <Cpu size={20} />
                 </div>
                 <div>
-                  <h3 className={styles.title}>Setup Requirements &amp; Monitor Mesin</h3>
+                  <h3 className={styles.title}>Monitor Mesin &amp; Gemini API Key</h3>
                   <p className={styles.subtitle}>
-                    // STATUS RUNTIME · FFMPEG · YT-DLP · OPENCV · AI ENGINE
+                    // RUNTIME · FFMPEG · YT-DLP · OPENCV · MULTI-KEY ROTATOR
                   </p>
                 </div>
               </div>
@@ -201,25 +274,174 @@ export const SetupMonitorModal: React.FC = () => {
               </div>
             </div>
 
+            {/* Body: 2 Dedicated Cards (API Key Rotator Card + Status Mesin List Card) */}
             <div className={styles.body}>
               {offlineError && (
-                <div className={styles.summaryBar} style={{ borderColor: 'rgba(255,51,102,0.45)', color: '#ff8aa8' }}>
-                  {offlineError}
-                </div>
+                <div className={styles.errorBanner}>{offlineError}</div>
               )}
 
-              {statusData && (
-                <>
-                  <div className={styles.summaryBar}>
-                    <div className={styles.summaryTop}>
+              <div className={styles.twoCol}>
+                {/* CARD 1: Gemini Multi-Key Rotator */}
+                <section className={styles.panelCard}>
+                  <div className={styles.panelHead}>
+                    <div>
+                      <h4 className={styles.panelTitle}>
+                        <KeyRound size={15} style={{ color: '#38bdf8' }} />
+                        Gemini Multi-Key Rotator
+                      </h4>
+                      <p className={styles.panelSub}>
+                        Rotasi otomatis saat rate limit RPM/TPM tercapai.
+                      </p>
+                    </div>
+                    <span className={`${styles.pill} ${geminiKeys.length > 0 ? styles.pillGreen : styles.pillAmber}`}>
+                      {geminiKeys.length} / {MAX_GEMINI_KEYS} Active
+                    </span>
+                  </div>
+
+                  <div className={styles.listStack}>
+                    {geminiKeys.length === 0 ? (
+                      <div className={styles.emptyRow}>
+                        Belum ada API Key tersimpan. Tambahkan di bawah untuk mulai menganalisis video.
+                      </div>
+                    ) : (
+                      geminiKeys.map((k, idx) => {
+                        const isActive = idx === 0;
+                        const isRevealed = revealedIdx === idx;
+                        return (
+                          <div key={`${k.slice(0, 8)}-${idx}`} className={styles.rowCard}>
+                            <div className={styles.rowLeft}>
+                              <span className={styles.keyLabel}>Key #{idx + 1}</span>
+                              <span className={styles.keyDot}>·</span>
+                              <code className={styles.keyValue}>
+                                {isRevealed ? k : maskKey(k)}
+                              </code>
+                            </div>
+                            <div className={styles.rowRight}>
+                              <span className={`${styles.pill} ${isActive ? styles.pillGreen : styles.pillBlue}`}>
+                                {isActive ? '● Active' : 'Standby'}
+                              </span>
+                              <button
+                                type="button"
+                                className={styles.miniIconBtn}
+                                onClick={() => setRevealedIdx(isRevealed ? null : idx)}
+                                title={isRevealed ? 'Sembunyikan' : 'Lihat key'}
+                              >
+                                {isRevealed ? <EyeOff size={13} /> : <Eye size={13} />}
+                              </button>
+                              <button
+                                type="button"
+                                className={`${styles.miniIconBtn} ${styles.miniDanger}`}
+                                onClick={() => handleRemoveKey(idx)}
+                                title="Hapus key"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {addingKey ? (
+                    <form onSubmit={handleAddKeySubmit} className={styles.addKeyForm}>
+                      <input
+                        type="text"
+                        className={styles.addKeyInput}
+                        value={newKeyInput}
+                        onChange={(e) => setNewKeyInput(e.target.value)}
+                        placeholder="Tempel 1 atau beberapa Gemini API Key (pisah koma)..."
+                        autoFocus
+                      />
+                      <div className={styles.addKeyActions}>
+                        <button type="submit" className={styles.saveKeyBtn}>Simpan</button>
+                        <button
+                          type="button"
+                          className={styles.cancelKeyBtn}
+                          onClick={() => {
+                            setAddingKey(false);
+                            setNewKeyInput('');
+                          }}
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      className={styles.addKeyTrigger}
+                      disabled={geminiKeys.length >= MAX_GEMINI_KEYS}
+                      onClick={() => setAddingKey(true)}
+                    >
+                      <Plus size={14} />
                       <span>
-                        <strong>
-                          {statusData.core_ready ? 'Semua Mesin Inti SIAP!' : 'Beberapa Mesin Inti Belum Terpasang'}
-                        </strong>{' '}
-                        <span style={{ color: '#94a3b8' }}>
-                          ({statusData.ready_count}/{statusData.total} komponen ready · OS: {statusData.os})
-                        </span>
+                        {geminiKeys.length >= MAX_GEMINI_KEYS
+                          ? `Batas Maksimal Tercapai (${MAX_GEMINI_KEYS}/${MAX_GEMINI_KEYS})`
+                          : `+ Tambah API Key (Maks. ${MAX_GEMINI_KEYS})`}
                       </span>
+                    </button>
+                  )}
+                </section>
+
+                {/* CARD 2: Status Mesin & Sistem (Compact List View) */}
+                <section className={styles.panelCard}>
+                  <div className={styles.panelHead}>
+                    <div>
+                      <h4 className={styles.panelTitle}>Status Mesin &amp; Sistem</h4>
+                      <p className={styles.panelSub}>
+                        {statusData
+                          ? `OS: ${statusData.os} · ${statusData.core_ready ? 'Semua mesin inti siap' : 'Perlu instalasi'}`
+                          : 'Memeriksa kesiapan runtime...'}
+                      </p>
+                    </div>
+                    <span className={`${styles.pill} ${allCoreReady ? styles.pillGreen : styles.pillAmber}`}>
+                      {statusData ? `● ${statusData.ready_count}/${statusData.total} Ready` : 'Checking...'}
+                    </span>
+                  </div>
+
+                  {statusData && (
+                    <>
+                      <div className={styles.progressTrack}>
+                        <div className={styles.progressFill} style={{ width: `${pct}%` }} />
+                      </div>
+
+                      <div className={styles.listStack}>
+                        {statusData.items.map((item) => {
+                          const isReady = item.status === 'ready';
+                          const isMissing = item.status === 'missing';
+                          return (
+                            <div key={item.id} className={styles.rowCard}>
+                              <div className={styles.engineInfo}>
+                                <div className={styles.engineName}>{item.name}</div>
+                                <div className={styles.engineMeta} title={item.version || item.description}>
+                                  {item.version || item.description}
+                                </div>
+                              </div>
+                              <div className={styles.rowRight}>
+                                {isReady ? (
+                                  <span className={`${styles.pill} ${styles.pillGreen}`}>● Ready</span>
+                                ) : isMissing && item.install_action ? (
+                                  <button
+                                    type="button"
+                                    className={styles.installBtn}
+                                    disabled={installState.running}
+                                    onClick={() => handleInstall(item.install_action!)}
+                                  >
+                                    <Download size={11} />
+                                    Install
+                                  </button>
+                                ) : (
+                                  <span className={`${styles.pill} ${styles.pillAmber}`}>
+                                    {isMissing ? 'Missing' : 'Optional'}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
                       {!statusData.core_ready && (
                         <button
                           type="button"
@@ -235,77 +457,18 @@ export const SetupMonitorModal: React.FC = () => {
                           Install Semua Requirements
                         </button>
                       )}
-                    </div>
-                    <div className={styles.progressTrack}>
-                      <div className={styles.progressFill} style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-
-                  <div className={styles.grid}>
-                    {statusData.items.map((item) => {
-                      const isReady = item.status === 'ready';
-                      const isMissing = item.status === 'missing';
-                      return (
-                        <div
-                          key={item.id}
-                          className={`${styles.itemCard} ${isReady ? styles.itemReady : ''} ${isMissing ? styles.itemMissing : ''}`}
-                        >
-                          <div>
-                            <div className={styles.itemTop}>
-                              <div>
-                                <div className={styles.itemName}>{item.name}</div>
-                                <div className={styles.itemCat}>{item.category}</div>
-                              </div>
-                              <span
-                                className={`${styles.badge} ${
-                                  isReady
-                                    ? styles.badgeReady
-                                    : isMissing
-                                      ? styles.badgeMissing
-                                      : styles.badgeOptional
-                                }`}
-                              >
-                                {isReady ? 'READY' : isMissing ? 'MISSING' : 'OPTIONAL'}
-                              </span>
-                            </div>
-                            <p className={styles.itemDesc} style={{ margin: '6px 0 0' }}>
-                              {item.description}
-                            </p>
-                          </div>
-
-                          <div className={styles.itemBottom}>
-                            <span className={styles.versionText} title={item.version || ''}>
-                              {item.version || 'Belum terdeteksi'}
-                            </span>
-                            {!isReady && item.install_action && (
-                              <button
-                                type="button"
-                                className={styles.installBtn}
-                                disabled={installState.running}
-                                onClick={() => handleInstall(item.install_action!)}
-                              >
-                                <Download size={11} />
-                                Install
-                              </button>
-                            )}
-                            {isReady && (
-                              <CheckCircle2 size={15} style={{ color: '#00ff66', flexShrink: 0 }} />
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
+                    </>
+                  )}
+                </section>
+              </div>
 
               {installState.logs.length > 0 && (
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#94a3b8', marginBottom: 6 }}>
-                    <Terminal size={13} style={{ color: '#00f0ff' }} />
+                    <Terminal size={13} style={{ color: '#38bdf8' }} />
                     <span>
                       Log Instalasi {installState.target ? `(${installState.target})` : ''} —{' '}
-                      <strong style={{ color: installState.status === 'error' ? '#ff5c85' : installState.status === 'success' ? '#00ff66' : '#00f0ff' }}>
+                      <strong style={{ color: installState.status === 'error' ? '#fb7185' : installState.status === 'success' ? '#10b981' : '#38bdf8' }}>
                         {installState.status.toUpperCase()}
                       </strong>
                     </span>
@@ -319,15 +482,47 @@ export const SetupMonitorModal: React.FC = () => {
 
             <div className={styles.footer}>
               <span>
-                Tip: Klik tombol <strong>Mesin</strong> di pojok kanan bawah kapan saja untuk memantau status.
+                Tip: Klik <strong>Mesin</strong> di panel kiri (atau kanan bawah) untuk API Key &amp; status runtime.
               </span>
-              <button
-                type="button"
-                className={styles.enterBtn}
-                onClick={() => setIsOpen(false)}
-              >
-                Masuk ke Aplikasi
-              </button>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem' }}>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = window.confirm('Matikan backend Cheat Clip PRO & tutup terminal sekarang?');
+                    if (!ok) return;
+                    try {
+                      await fetch('/api/shutdown', { method: 'POST' });
+                    } catch {
+                      // backend closes socket immediately during shutdown
+                    }
+                    setOfflineError('Backend telah dimatikan.');
+                    setIsOpen(false);
+                  }}
+                  title="Matikan backend & tutup terminal yang terbuka"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    padding: '0.52rem 0.9rem',
+                    borderRadius: 8,
+                    border: '1px solid rgba(239, 68, 68, 0.45)',
+                    background: 'rgba(239, 68, 68, 0.14)',
+                    color: '#fca5a5',
+                    fontSize: '0.8rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Power size={14} /> Shutdown
+                </button>
+                <button
+                  type="button"
+                  className={styles.enterBtn}
+                  onClick={() => setIsOpen(false)}
+                >
+                  Masuk ke Aplikasi
+                </button>
+              </div>
             </div>
           </div>
         </div>

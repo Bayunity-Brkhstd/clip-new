@@ -62,8 +62,8 @@ export const ClipStudioTab: React.FC<ClipStudioTabProps> = ({
             padding: '2.5rem 2rem',
             textAlign: 'center',
             background: 'linear-gradient(180deg, rgba(20, 15, 30, 0.95), rgba(10, 8, 16, 0.98))',
-            border: '1.5px solid rgba(217, 70, 239, 0.4)',
-            boxShadow: '0 0 30px rgba(217, 70, 239, 0.2)',
+            border: '1.5px solid rgba(59, 130, 246, 0.4)',
+            boxShadow: '0 0 30px rgba(59, 130, 246, 0.2)',
             maxWidth: '680px',
             margin: '2rem auto',
           }}
@@ -76,13 +76,13 @@ export const ClipStudioTab: React.FC<ClipStudioTabProps> = ({
               width: '64px',
               height: '64px',
               borderRadius: '50%',
-              background: 'rgba(217, 70, 239, 0.15)',
-              border: '1px solid #d946ef',
+              background: 'rgba(59, 130, 246, 0.15)',
+              border: '1px solid #3b82f6',
               marginBottom: '1.25rem',
-              boxShadow: '0 0 15px rgba(217, 70, 239, 0.4)',
+              boxShadow: '0 0 15px rgba(59, 130, 246, 0.4)',
             }}
           >
-            <Wrench size={32} color="#d946ef" />
+            <Wrench size={32} color="#3b82f6" />
           </div>
           <h3
             style={{
@@ -110,8 +110,8 @@ export const ClipStudioTab: React.FC<ClipStudioTabProps> = ({
           <div
             style={{
               padding: '1rem',
-              background: 'rgba(217, 70, 239, 0.08)',
-              border: '1px solid rgba(217, 70, 239, 0.3)',
+              background: 'rgba(59, 130, 246, 0.08)',
+              border: '1px solid rgba(59, 130, 246, 0.3)',
               color: '#f8fafc',
               fontSize: '0.85rem',
               lineHeight: 1.5,
