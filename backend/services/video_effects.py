@@ -180,19 +180,19 @@ ALLOWED_FILTERS: Tuple[str, ...] = (
 PRESET_CHAINS: Dict[str, List[str]] = {
     "none": [],
     "cinematic": [
-        "eq=contrast=1.12:saturation=0.92:brightness=-0.02",
-        "colorbalance=rs=-0.04:gs=0.01:bs=0.06:rh=0.05:gh=0.01:bh=-0.04",
-        "vignette=PI/4.8",
+        "eq=contrast=1.10:saturation=0.94:brightness=0.0",
+        "colorbalance=rs=-0.03:gs=0.01:bs=0.05:rh=0.04:gh=0.01:bh=-0.03",
+        "vignette=PI/6.5",
     ],
     "vintage": [
         "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131",
-        "eq=contrast=0.95:brightness=0.02:saturation=0.85",
-        "vignette=PI/4.2",
+        "eq=contrast=0.96:brightness=0.02:saturation=0.88",
+        "vignette=PI/6.2",
     ],
     "bw_noir": [
         "hue=s=0",
-        "eq=contrast=1.28:brightness=-0.04",
-        "vignette=PI/4.0",
+        "eq=contrast=1.24:brightness=0.0",
+        "vignette=PI/6.0",
     ],
     "warm_sunset": [
         "eq=contrast=1.06:saturation=1.18:brightness=0.03",
@@ -203,9 +203,9 @@ PRESET_CHAINS: Dict[str, List[str]] = {
         "colorbalance=rs=-0.07:gs=0.02:bs=0.09:rh=-0.04:gh=0.02:bh=0.07",
     ],
     "cyberpunk": [
-        "eq=contrast=1.22:saturation=1.45:brightness=-0.02",
-        "colorbalance=rs=0.10:gs=-0.04:bs=0.12:rh=0.08:gh=-0.03:bh=0.14",
-        "vignette=PI/5.0",
+        "eq=contrast=1.18:saturation=1.40:brightness=0.0",
+        "colorbalance=rs=0.09:gs=-0.03:bs=0.11:rh=0.07:gh=-0.02:bh=0.12",
+        "vignette=PI/6.5",
     ],
     "golden_hour": [
         "eq=contrast=1.05:saturation=1.22:brightness=0.04",
@@ -223,10 +223,10 @@ PRESET_CHAINS: Dict[str, List[str]] = {
         "eq=contrast=1.08:saturation=1.15",
         "rgbashift=rh=3:bh=-3",
         "noise=alls=14:allf=t+u",
-        "vignette=PI/4.5",
+        "vignette=PI/6.2",
     ],
     "high_contrast": [
-        "eq=contrast=1.32:saturation=1.12:brightness=-0.03",
+        "eq=contrast=1.28:saturation=1.12:brightness=0.0",
         "unsharp=5:5:0.7:5:5:0.0",
     ],
 }
@@ -293,16 +293,22 @@ def build_ffmpeg_effect_chain(video_effects: Any) -> str:
 
     parts: List[str] = []
 
-    preset = str(video_effects.get("preset") or "none").strip().lower()
-    if preset in PRESET_CHAINS:
-        parts.extend(PRESET_CHAINS[preset])
-
-    # Manual eq adjustments (brightness, contrast, saturation)
+    # Apply manual brightness/contrast/saturation FIRST (before preset vignette) so brightness
+    # lifts the actual video naturally without washing out dark vignette corners or getting crushed.
     brightness = _clamp(video_effects.get("brightness", 0.0), -0.4, 0.4, 0.0)
     contrast = _clamp(video_effects.get("contrast", 1.0), 0.5, 2.0, 1.0)
     saturation = _clamp(video_effects.get("saturation", 1.0), 0.0, 2.5, 1.0)
     if abs(brightness) > 0.005 or abs(contrast - 1.0) > 0.005 or abs(saturation - 1.0) > 0.005:
-        parts.append(f"eq=brightness={brightness:.3f}:contrast={contrast:.3f}:saturation={saturation:.3f}")
+        # Combine mild additive brightness with natural gamma curve (matches CSS brightness() feel)
+        gamma = max(0.5, min(2.0, 1.0 + brightness * 1.15))
+        ff_bright = brightness * 0.45
+        parts.append(
+            f"eq=brightness={ff_bright:.3f}:contrast={contrast:.3f}:saturation={saturation:.3f}:gamma={gamma:.3f}"
+        )
+
+    preset = str(video_effects.get("preset") or "none").strip().lower()
+    if preset in PRESET_CHAINS:
+        parts.extend(PRESET_CHAINS[preset])
 
     # Hue rotation (-180..180 deg)
     hue = _clamp(video_effects.get("hue", 0.0), -180.0, 180.0, 0.0)
