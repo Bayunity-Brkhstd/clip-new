@@ -1876,15 +1876,22 @@ def _has_arabic_text(text: str) -> bool:
     return bool(text and _ARABIC_RE.search(text))
 
 
-def _wrap_ass_rtl_arabic(ass_text: str, is_arabic: bool) -> Tuple[str, str]:
+def _wrap_ass_rtl_arabic(ass_text: str, is_arabic: bool, base_font_size: Optional[int] = None) -> Tuple[str, str]:
     """Return (font_override_tag, text) for Arabic RTL subtitles in libass.
 
-    Note: ASS inline override tags ({...}) split FriBidi runs in libass, so we
-    explicitly place Arabic word tokens in visual left-to-right order (reversed
-    logical order) and rely on HarfBuzz to shape each Arabic word natively RTL.
+    Note:
+    - ASS inline override tags ({...}) split FriBidi runs in libass, so we
+      explicitly place Arabic word tokens in visual left-to-right order (reversed
+      logical order) and rely on HarfBuzz to shape each Arabic word natively RTL.
+    - Noto Naskh Arabic reserves extra vertical room for harakat/tashkeel so its
+      core glyph height looks smaller than Latin display fonts at the same pt size;
+      we apply a 1.35x optical size boost so rendered Arabic matches the preview.
     """
     if not is_arabic:
         return "", ass_text
+    if base_font_size and base_font_size > 0:
+        ar_fs = max(34, int(round(base_font_size * 1.35)))
+        return rf"\fnNoto Naskh Arabic\b1\fs{ar_fs}", ass_text
     return r"\fnNoto Naskh Arabic\b1", ass_text
 
 
@@ -3049,7 +3056,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         tokens = list(reversed(tokens))
                     formatted_lines.append(" ".join(tokens))
                 styled_text = r"\N".join(formatted_lines)
-                ar_tag, styled_text = _wrap_ass_rtl_arabic(styled_text, cue_is_ar)
+                ar_tag, styled_text = _wrap_ass_rtl_arabic(styled_text, cue_is_ar, sub_font_size)
                 events.append(
                     f"Dialogue: 0,{format_ass_timestamp(st)},{format_ass_timestamp(et)},SubStyle,,0,0,0,,{{\\q2\\an{sub_align}\\pos({center_x},{sub_y}){ar_tag}}}{styled_text}"
                 )
@@ -3078,7 +3085,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                             line_parts = list(reversed(line_parts))
                         formatted_lines.append(" ".join(line_parts))
                     styled_line = r"\N".join(formatted_lines)
-                    ar_tag, styled_line = _wrap_ass_rtl_arabic(styled_line, cue_is_ar)
+                    ar_tag, styled_line = _wrap_ass_rtl_arabic(styled_line, cue_is_ar, sub_font_size)
                     events.append(
                         f"Dialogue: 0,{format_ass_timestamp(w_start)},{format_ass_timestamp(w_end)},SubStyle,,0,0,0,,{{\\q2\\an{sub_align}\\pos({center_x},{sub_y}){ar_tag}}}{styled_line}"
                     )
@@ -3265,7 +3272,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
                 chunk_is_ar = _has_arabic_text(" ".join(item["word_text"] for item in chunk))
                 styled_line = " ".join(reversed(line_parts)) if chunk_is_ar else " ".join(line_parts)
-                ar_tag, styled_line = _wrap_ass_rtl_arabic(styled_line, chunk_is_ar)
+                ar_tag, styled_line = _wrap_ass_rtl_arabic(styled_line, chunk_is_ar, sub_font_size)
                 # Lock position to sub_y with \q2\an{sub_align}\pos(center_x, sub_y)
                 events.append(
                     f"Dialogue: 0,{format_ass_timestamp(w_start)},{format_ass_timestamp(w_end)},SubStyle,,0,0,0,,{{\\q2\\an{sub_align}\\pos({center_x},{sub_y}){ar_tag}}}{styled_line}"
@@ -3276,7 +3283,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 idle_tokens = [item["word_text"] for item in chunk]
                 chunk_is_ar = _has_arabic_text(" ".join(idle_tokens))
                 unhighlighted_tail = " ".join(reversed(idle_tokens)) if chunk_is_ar else " ".join(idle_tokens)
-                ar_tag, unhighlighted_tail = _wrap_ass_rtl_arabic(unhighlighted_tail, chunk_is_ar)
+                ar_tag, unhighlighted_tail = _wrap_ass_rtl_arabic(unhighlighted_tail, chunk_is_ar, sub_font_size)
                 events.append(
                     f"Dialogue: 0,{format_ass_timestamp(idle_slice[0])},{format_ass_timestamp(idle_slice[1])},SubStyle,,0,0,0,,{{\\q2\\an{sub_align}\\pos({center_x},{sub_y}){ar_tag}}}{unhighlighted_tail}"
                 )

@@ -5660,7 +5660,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                               : getFontFamilyWithFallback(captionFont),
                             fontSize: (() => {
                               const scale = isLandscape ? (320 / 1920) : (320 / 1080);
-                              const px = Math.round(fontSizePx * scale * (isArabicChunk ? 1.12 : 1.0));
+                              const px = Math.round(fontSizePx * scale * (isArabicChunk ? 1.35 : 1.0));
                               const minPx = 4;
                               return `${Math.max(minPx, px)}px`;
                             })(),

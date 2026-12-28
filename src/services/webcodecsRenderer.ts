@@ -794,7 +794,7 @@ function drawCaptionsOnCanvas(
   const chunkRawText = activeChunk.words.map(w => w.text).join(' ');
   const isArabicLine = activeChunk.isRtl ?? hasArabicText(chunkRawText);
   const scaleFactor = canvasWidth / 1080;
-  const fontSize = Math.max(26, Math.round(baseFontSizePx * scaleFactor * (isArabicLine ? 1.12 : 1.0)));
+  const fontSize = Math.max(26, Math.round(baseFontSizePx * scaleFactor * (isArabicLine ? 1.35 : 1.0)));
   const effectiveFontFamily = isArabicLine
     ? `"Noto Naskh Arabic", ${getFontFamilyWithFallback(fontFamily)}`
     : getFontFamilyWithFallback(fontFamily);
