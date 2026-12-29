@@ -384,12 +384,22 @@ async def upload_bgm(file: UploadFile = File(...)):
     if not file.filename:
         raise HTTPException(status_code=400, detail="No file provided")
     ext = os.path.splitext(file.filename)[1].lower()
-    allowed = [".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"]
+    allowed = [".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".mpeg", ".mpga", ".opus", ".webm"]
+    ct = (file.content_type or "").lower()
     if ext not in allowed:
-        raise HTTPException(status_code=400, detail=f"Unsupported audio format. Allowed: {', '.join(allowed)}")
+        if ct in ("audio/mpeg", "audio/mp3"):
+            ext = ".mp3"
+        elif ct in ("audio/wav", "audio/x-wav"):
+            ext = ".wav"
+        elif ct in ("audio/mp4", "audio/x-m4a", "audio/m4a"):
+            ext = ".m4a"
+        elif ct.startswith("audio/"):
+            ext = ".mp3"
+        else:
+            raise HTTPException(status_code=400, detail=f"Format audio tidak didukung ({ext or ct or 'unknown'}). Format didukung: {', '.join(allowed)}")
     
-    clean_name = re.sub(r'[^a-zA-Z0-9_.-]', '_', file.filename)
-    unique_name = f"bgm_{uuid.uuid4().hex[:8]}_{clean_name}"
+    clean_base = re.sub(r'[^a-zA-Z0-9_.-]', '_', os.path.splitext(file.filename)[0]) or "audio"
+    unique_name = f"bgm_{uuid.uuid4().hex[:8]}_{clean_base}{ext}"
     save_path = UPLOADS_DIR / unique_name
     
     try:
@@ -406,7 +416,7 @@ async def upload_bgm(file: UploadFile = File(...)):
         raise
     except Exception as e:
         logger.error(f"Failed to upload BGM: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=f"Gagal menyimpan file BGM di server: {e}")
 
 
 @router.get("/api/audio/{file_name}")
@@ -415,7 +425,20 @@ def get_audio_file(file_name: str):
     file_path = UPLOADS_DIR / clean_name
     if not file_path.exists() or not _is_safe_path(file_path):
         raise HTTPException(status_code=404, detail="Audio file not found")
-    media_type = "audio/mpeg" if clean_name.endswith(".mp3") else "audio/wav" if clean_name.endswith(".wav") else "application/octet-stream"
+    ext = os.path.splitext(clean_name)[1].lower()
+    mime_map = {
+        ".mp3": "audio/mpeg",
+        ".mpeg": "audio/mpeg",
+        ".mpga": "audio/mpeg",
+        ".wav": "audio/wav",
+        ".m4a": "audio/mp4",
+        ".aac": "audio/aac",
+        ".ogg": "audio/ogg",
+        ".opus": "audio/opus",
+        ".flac": "audio/flac",
+        ".webm": "audio/webm",
+    }
+    media_type = mime_map.get(ext, "application/octet-stream")
     return FileResponse(file_path, media_type=media_type, filename=clean_name)
 
 

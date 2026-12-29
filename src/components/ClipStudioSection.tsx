@@ -1463,13 +1463,19 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const res = await fetch('/api/upload-bgm', {
+      const res = await resilientFetch('/api/upload-bgm', {
         method: 'POST',
         body: formData,
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || 'Failed to upload background music');
+        const rawErr = await res.text().catch(() => '');
+        let detail = '';
+        try {
+          detail = JSON.parse(rawErr)?.detail || '';
+        } catch {
+          detail = rawErr.slice(0, 180);
+        }
+        throw new Error(detail || `HTTP ${res.status}: Gagal mengunggah file BGM`);
       }
       const data = await res.json();
       setBgmFileName(data.filename || file.name);
@@ -1478,7 +1484,8 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
       setBgmEnabled(true);
     } catch (err) {
       console.error('BGM upload error:', err);
-      alert('Failed to upload background music file. Please try an MP3, WAV, or M4A file.');
+      const msg = err instanceof Error ? err.message : String(err);
+      alert(`Gagal upload BGM: ${msg}`);
     } finally {
       setIsUploadingBgm(false);
     }
@@ -5758,9 +5765,22 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                   <div
                     className={`wireframe-content-box aspect-${aspectRatio.replace(':', '').replace('_', '')} ${streamerPreset === 'split_top_cam' ? 'split-mode' : ''}`}
                     style={{
-                      ...(streamerPreset === 'dual_face' && aspectRatio === '9:16'
-                        ? { position: 'absolute', top: 0, left: 0, right: 0, height: '50%', width: '100%', overflow: 'hidden' }
-                        : {}),
+                      ...(frameConfig.templateId === 'desk_monitor' && aspectRatio !== '16:9_landscape'
+                        ? {
+                            position: 'absolute',
+                            left: '41.3%',
+                            top: '36.8%',
+                            width: '44.5%',
+                            height: '22.2%',
+                            right: 'auto',
+                            bottom: 'auto',
+                            transform: videoEffects.enabled && videoEffects.mirror ? 'scaleX(-1)' : 'none',
+                            overflow: 'hidden',
+                            zIndex: 1,
+                          }
+                        : streamerPreset === 'dual_face' && aspectRatio === '9:16'
+                          ? { position: 'absolute', top: 0, left: 0, right: 0, height: '50%', width: '100%', overflow: 'hidden' }
+                          : {}),
                       filter: getVideoEffectCssFilter(videoEffects),
                       transform: videoEffects.enabled && videoEffects.mirror ? 'scaleX(-1)' : undefined,
                     }}

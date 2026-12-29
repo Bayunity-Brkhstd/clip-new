@@ -76,8 +76,8 @@ export const FrameTemplateStudio: React.FC<FrameTemplateStudioProps> = ({
       {active && (
         <>
           <div className="fts-fields">
-            {/* Label Script & Nama Pembicara (hidden for bottom_fade template) */}
-            {config.templateId !== 'bottom_fade' && (
+            {/* Label Script & Nama Pembicara (hidden for bottom_fade & desk_monitor templates) */}
+            {config.templateId !== 'bottom_fade' && config.templateId !== 'desk_monitor' && (
               <>
                 <div className="fts-field">
                   <div className="fts-label-row">

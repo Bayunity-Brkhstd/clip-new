@@ -4065,7 +4065,21 @@ def render_clip_to_mp4(
         input_idx_counter += 1
         extra_input_args.extend(["-i", str(frame_overlay_path)])
         filter_chains.append(f"[{f_idx}:v]scale={target_w_fc}:{target_h_fc}[frame_proc]")
-        filter_chains.append(f"{out_video_map}[frame_proc]overlay=0:0[v_with_frame_overlay]")
+        _tpl_id = str((frame_config or {}).get("templateId") or "").strip()
+        if _tpl_id == "desk_monitor" and aspect_ratio != "16:9_landscape":
+            # Place clipped video strictly inside the monitor screen window behind desk-monitor-frame.png
+            mw = max(2, int(round(target_w_fc * 480 / 1080)) // 2 * 2)
+            mh = max(2, int(round(target_h_fc * 426 / 1920)) // 2 * 2)
+            mx = int(round(target_w_fc * 446 / 1080))
+            my = int(round(target_h_fc * 708 / 1920))
+            filter_chains.append(f"color=c=black:s={target_w_fc}x{target_h_fc}:r=30[dm_bg]")
+            filter_chains.append(
+                f"{out_video_map}scale={mw}:{mh}:force_original_aspect_ratio=increase,crop={mw}:{mh}[dm_vid]"
+            )
+            filter_chains.append(f"[dm_bg][dm_vid]overlay={mx}:{my}:shortest=1[dm_comp]")
+            filter_chains.append(f"[dm_comp][frame_proc]overlay=0:0[v_with_frame_overlay]")
+        else:
+            filter_chains.append(f"{out_video_map}[frame_proc]overlay=0:0[v_with_frame_overlay]")
         out_video_map = "[v_with_frame_overlay]"
 
     # 0.5. Overlay Looping WebM Sticker (custom uploaded .webm or default Barakah loop logo)

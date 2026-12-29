@@ -8,7 +8,8 @@ export type FrameTemplateId =
   | 'obsidian_cyan'
   | 'warm_cream'
   | 'crimson_luxe'
-  | 'bottom_fade';
+  | 'bottom_fade'
+  | 'desk_monitor';
 
 export interface FrameTemplateTheme {
   id: FrameTemplateId;
@@ -99,6 +100,17 @@ export const FRAME_TEMPLATE_THEMES: FrameTemplateTheme[] = [
     text: '#ffffff',
     quoteText: '#ffffff',
     scriptColor: '#ffffff',
+  },
+  {
+    id: 'desk_monitor',
+    name: 'Desk Monitor',
+    primary: '#0b0e14',
+    primaryDark: '#05070a',
+    accent: '#f59e0b',
+    accentDark: '#b45309',
+    text: '#ffffff',
+    quoteText: '#ffffff',
+    scriptColor: '#f59e0b',
   },
 ];
 
@@ -209,8 +221,25 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
         ['--fto-script-color' as string]: theme.scriptColor,
       }}
     >
+      {/* Desk Monitor Full-Frame Background (works for 9:16 Full & 16:9/4:3/1:1 Letterbox!) */}
+      {hasFrame && config.templateId === 'desk_monitor' && (
+        <img
+          src="/frames/desk-monitor-frame.png"
+          alt="Desk Monitor Frame"
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'fill',
+            pointerEvents: 'none',
+          }}
+        />
+      )}
+
       {/* Bottom Black Gradient OR Slim Top & Lowered Bottom Curved Ribbon Waves (9:16 & 16:9_landscape only; letterbox uses full rounded-card frame below) */}
-      {hasFrame && !getLetterboxBounds(aspectRatio) && (
+      {hasFrame && config.templateId !== 'desk_monitor' && !getLetterboxBounds(aspectRatio) && (
         config.templateId === 'bottom_fade' ? (
           <div
             aria-hidden="true"
@@ -271,7 +300,7 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
       )}
 
       {/* Rounded Card Studio Frame with Geometric Pattern for 1:1, 4:3, 16:9 Letterbox & 16:9 Landscape */}
-      {hasFrame && (() => {
+      {hasFrame && config.templateId !== 'desk_monitor' && (() => {
         const bounds = getLetterboxBounds(aspectRatio);
         if (bounds) {
           const t = bounds.top;
@@ -461,7 +490,7 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
       {hasFrame && (() => {
         const bounds = getLetterboxBounds(aspectRatio);
         if (bounds) {
-          if (config.templateId === 'bottom_fade' || !config.speakerText.trim()) return null;
+          if (config.templateId === 'bottom_fade' || config.templateId === 'desk_monitor' || !config.speakerText.trim()) return null;
           const topPct = (bounds.bottom / 1920) * 100;
           return (
             <div
@@ -487,12 +516,12 @@ export const FrameTemplateOverlay: React.FC<FrameTemplateOverlayProps> = ({
         }
         return (
           <>
-            {config.templateId !== 'bottom_fade' && config.scriptLabel.trim() && (
+            {config.templateId !== 'bottom_fade' && config.templateId !== 'desk_monitor' && config.scriptLabel.trim() && (
               <div className="fto-script-label" style={{ bottom: '11.9%' }}>
                 {config.scriptLabel}
               </div>
             )}
-            {config.templateId !== 'bottom_fade' && config.speakerText.trim() && (
+            {config.templateId !== 'bottom_fade' && config.templateId !== 'desk_monitor' && config.speakerText.trim() && (
               <div className="fto-speaker-pill" style={{ bottom: '6.6%' }}>
                 {config.speakerText}
               </div>

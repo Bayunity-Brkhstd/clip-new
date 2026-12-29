@@ -266,7 +266,7 @@ export interface RenderSettings {
   videoEffects?: VideoEffectsConfig;
   // Creator / Quote Frame Template Overlay
   frameConfig?: {
-    templateId: 'none' | 'emerald_gold' | 'royal_navy' | 'obsidian_cyan' | 'warm_cream' | 'crimson_luxe' | 'bottom_fade';
+    templateId: 'none' | 'emerald_gold' | 'royal_navy' | 'obsidian_cyan' | 'warm_cream' | 'crimson_luxe' | 'bottom_fade' | 'desk_monitor';
     scriptLabel: string;
     speakerText: string;
     bottomCenterImageUrl: string;

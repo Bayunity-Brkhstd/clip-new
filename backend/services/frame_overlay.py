@@ -59,6 +59,14 @@ FRAME_THEMES: Dict[str, Dict[str, str]] = {
         "text": "#ffffff",
         "scriptColor": "#ffffff",
     },
+    "desk_monitor": {
+        "primary": "#0b0e14",
+        "primaryDark": "#05070a",
+        "accent": "#f59e0b",
+        "accentDark": "#b45309",
+        "text": "#ffffff",
+        "scriptColor": "#f59e0b",
+    },
 }
 
 
@@ -227,6 +235,14 @@ def render_frame_overlay_png(
         )
         img = Image.alpha_composite(img, border_layer)
         draw_main = ImageDraw.Draw(img)
+    if template_id == "desk_monitor":
+        frame_asset = Path(__file__).resolve().parent.parent / "frames" / "desk-monitor-frame.png"
+        if frame_asset.exists():
+            dm = Image.open(frame_asset).convert("RGBA")
+            if dm.size != (canvas_w, canvas_h):
+                dm = dm.resize((canvas_w, canvas_h), Image.Resampling.LANCZOS)
+            img = dm
+            draw_main = ImageDraw.Draw(img)
     elif template_id == "bottom_fade":
         # Smooth vertical black gradient fade rising from bottom (1.0) to 50% height (0.5)
         stops = [
@@ -329,7 +345,7 @@ def render_frame_overlay_png(
         draw_main = ImageDraw.Draw(img)
 
     # Speaker Name Pill (centered gold badge straddling bottom border for 1:1, 4:3, 16:9; bottom-left pill+script for 9:16/landscape)
-    speaker_text = "" if template_id == "bottom_fade" else str(frame_config.get("speakerText") or "").strip().upper()
+    speaker_text = "" if template_id in ("bottom_fade", "desk_monitor") else str(frame_config.get("speakerText") or "").strip().upper()
     if ar_norm in lb_map:
         if speaker_text:
             _, b_raw = lb_map[ar_norm]
@@ -389,7 +405,7 @@ def render_frame_overlay_png(
             )
 
         # Bottom-left Script Label (hidden on bottom_fade gradient template)
-        script_label = "" if template_id == "bottom_fade" else str(frame_config.get("scriptLabel") or "").strip()
+        script_label = "" if template_id in ("bottom_fade", "desk_monitor") else str(frame_config.get("scriptLabel") or "").strip()
         if script_label:
             script_font_px = max(26, int(round(21 * u)))
             script_font = _load_font(
