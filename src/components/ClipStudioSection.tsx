@@ -1896,8 +1896,8 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
   const { maxTitleY, maxSubY } = getMaxPositions(aspectRatio, titleLineCount, streamerPreset);
   const { min: minCenterY, max: maxCenterY } = getCenterBounds(aspectRatio);
 
-  // Safe clamped values for preview rendering
-  const safeTitleY = Math.min(titleYPercent, maxTitleY);
+  // Free full-height vertical positioning (0%..95%) so user can place title anywhere on frame
+  const safeTitleY = Math.max(0, Math.min(titleYPercent, 95));
   const safeTitleX = Math.max(15, Math.min(85, titleXPercent));
   const safeSubtitleY = Math.min(subtitleYPercent, maxSubY);
   const safeSubCenterY = Math.max(minCenterY, Math.min(subtitleCenterYPercent, maxCenterY));
@@ -3139,8 +3139,8 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                   </div>
                   <input
                     type="range"
-                    min="3"
-                    max={maxTitleY}
+                    min="0"
+                    max={95}
                     step="1"
                     value={safeTitleY}
                     onChange={(e) => {
@@ -3148,7 +3148,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                       setIsCustomTitleY(true);
                     }}
                     className="position-slider"
-                    style={{ '--slider-progress': `${Math.max(0, Math.min(100, ((safeTitleY - 3) / (maxTitleY - 3 || 1)) * 100))}%` } as React.CSSProperties}
+                    style={{ '--slider-progress': `${Math.max(0, Math.min(100, (safeTitleY / 95) * 100))}%` } as React.CSSProperties}
                   />
                   <div className="quick-presets-row" style={{ display: 'flex', gap: '0.4rem', marginTop: '0.4rem', flexWrap: 'wrap' }}>
                     <button

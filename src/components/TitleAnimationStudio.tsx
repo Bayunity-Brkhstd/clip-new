@@ -374,8 +374,8 @@ export const TitleAnimationStudio: React.FC<TitleAnimationStudioProps> = ({
                 </span>
                 <input
                   type="range"
-                  min={4}
-                  max={85}
+                  min={0}
+                  max={95}
                   step={0.5}
                   value={titleYPercent}
                   onChange={(e) => onChangeTitleY(Number(e.target.value))}
