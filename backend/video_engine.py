@@ -1877,22 +1877,30 @@ def _has_arabic_text(text: str) -> bool:
 
 
 def _wrap_ass_rtl_arabic(ass_text: str, is_arabic: bool, base_font_size: Optional[int] = None) -> Tuple[str, str]:
-    """Return (font_override_tag, text) for Arabic RTL subtitles in libass.
+    """Keep uniform 1.0x font size and DO NOT override non-Arabic words to Noto Naskh Arabic.
 
-    Note:
-    - ASS inline override tags ({...}) split FriBidi runs in libass, so we
-      explicitly place Arabic word tokens in visual left-to-right order (reversed
-      logical order) and rely on HarfBuzz to shape each Arabic word natively RTL.
-    - Noto Naskh Arabic reserves extra vertical room for harakat/tashkeel so its
-      core glyph height looks smaller than Latin display fonts at the same pt size;
-      we apply a 1.35x optical size boost so rendered Arabic matches the preview.
+    Only individual Arabic word tokens should be wrapped in {\\fnNoto Naskh Arabic}
+    via _format_ass_word_font(); Latin words remain in the user's selected SubStyle font.
     """
-    if not is_arabic:
-        return "", ass_text
-    if base_font_size and base_font_size > 0:
-        ar_fs = max(34, int(round(base_font_size * 1.35)))
-        return rf"\fnNoto Naskh Arabic\b1\fs{ar_fs}", ass_text
-    return r"\fnNoto Naskh Arabic\b1", ass_text
+    return "", ass_text
+
+
+def _format_ass_word_font(raw_word: str, escaped_word: str, base_font_name: str, base_font_size: Optional[int] = None) -> str:
+    """Wrap ONLY Arabic words in bold Noto Naskh Arabic with 1.55x optical size parity
+    and balanced outline (\bord2.6) so strokes stay bright white and match Latin display fonts.
+    Non-Arabic words immediately restore the user's selected font, base size, and outline.
+    """
+    if _has_arabic_text(raw_word):
+        safe_base = (base_font_name or "Outfit").replace("{", "").replace("}", "")
+        if base_font_size and base_font_size > 0:
+            ar_fs = max(36, int(round(base_font_size * 1.55)))
+            return (
+                rf"{{\fnNoto Naskh Arabic\b1\fs{ar_fs}\bord2.6}}"
+                + escaped_word
+                + rf"{{\fn{safe_base}\fs{base_font_size}\bord4}}"
+            )
+        return rf"{{\fnNoto Naskh Arabic\b1\bord2.6}}" + escaped_word + rf"{{\fn{safe_base}\bord4}}"
+    return escaped_word
 
 
 def clean_caption_text(text: str) -> str:
@@ -3083,7 +3091,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 cue_is_ar = bool(cue_item["isRtl"]) if cue_item.get("isRtl") is not None else _has_arabic_text(" ".join(raw_lines))
                 formatted_lines = []
                 for lw in lines_words:
-                    tokens = [escape_ass_text(w if _has_arabic_text(w) else apply_text_case(w, text_case)) for w in lw]
+                    tokens = [
+                        _format_ass_word_font(
+                            w,
+                            escape_ass_text(w if _has_arabic_text(w) else apply_text_case(w, text_case)),
+                            font_name,
+                            sub_font_size,
+                        )
+                        for w in lw
+                    ]
                     if cue_is_ar:
                         tokens = list(reversed(tokens))
                     formatted_lines.append(" ".join(tokens))
@@ -3107,7 +3123,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     for l_idx, lw in enumerate(lines_words):
                         line_parts = []
                         for w in lw:
-                            w_txt = escape_ass_text(w if _has_arabic_text(w) else apply_text_case(w, text_case))
+                            w_txt = _format_ass_word_font(
+                                w,
+                                escape_ass_text(w if _has_arabic_text(w) else apply_text_case(w, text_case)),
+                                font_name,
+                                sub_font_size,
+                            )
                             if word_cursor == active_idx:
                                 line_parts.append(r"{\c" + highlight_color + r"\3c" + outline_color + r"}" + w_txt + r"{\c" + primary_color + r"\3c" + outline_color + r"}")
                             else:

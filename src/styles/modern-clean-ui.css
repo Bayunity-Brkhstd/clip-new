@@ -1073,6 +1073,63 @@ body:has(#clip-studio-section) button[title="Buka Panel Monitor Mesin & Gemini A
   animation: specsPopIn 0.18s ease-out;
 }
 
+/* ==========================================================================
+   FIX: Subtitle Cue Editor 2-row card layout inside dock (zero clipped buttons!)
+   Row 1: Play | Timecode | Duration | ... | ع ON | Split | Trash
+   Row 2: Full-width spacious subtitle textarea
+   ========================================================================== */
+.studio-cue-dock-pane .cue-list-container {
+  overflow-x: hidden !important;
+  padding-right: 0.35rem !important;
+}
+
+.studio-cue-dock-pane .cue-row {
+  display: grid !important;
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto !important;
+  grid-template-areas:
+    "play time dur spacer tools"
+    "text text text text text" !important;
+  align-items: center !important;
+  gap: 0.45rem 0.4rem !important;
+  padding: 0.55rem 0.65rem !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.studio-cue-dock-pane .cue-play-btn {
+  grid-area: play !important;
+}
+
+.studio-cue-dock-pane .cue-timecode-box {
+  grid-area: time !important;
+  flex-shrink: 0 !important;
+}
+
+.studio-cue-dock-pane .cue-duration-tag {
+  grid-area: dur !important;
+  white-space: nowrap !important;
+}
+
+.studio-cue-dock-pane .cue-tools-group {
+  grid-area: tools !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.25rem !important;
+  flex-shrink: 0 !important;
+  justify-self: end !important;
+}
+
+.studio-cue-dock-pane .cue-text-input {
+  grid-area: text !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.studio-cue-dock-pane .cue-edited-dot {
+  display: none !important;
+}
+
 /* Column 3 (Right): Active Menu Settings Inspector */
 #clip-studio-section .studio-controls-pane {
   grid-column: 3 !important;

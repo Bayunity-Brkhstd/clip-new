@@ -512,7 +512,25 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
   const [subtitleYPercent, setSubtitleYPercent] = useState<number>(() => getSavedStudioPreferences().subtitleYPercent ?? DEFAULT_STUDIO_PREFS.subtitleYPercent);
   const [subtitleOffsetSeconds, setSubtitleOffsetSeconds] = useState<number>(() => getSavedStudioPreferences().subtitleOffsetSeconds ?? DEFAULT_STUDIO_PREFS.subtitleOffsetSeconds);
   const [subtitleSource, setSubtitleSource] = useState<'whisper' | 'captions'>(() => getSavedStudioPreferences().subtitleSource ?? DEFAULT_STUDIO_PREFS.subtitleSource ?? 'whisper');
-  const [customClipCues, setCustomClipCues] = useState<Record<string, SubtitleCue[]>>({});
+  const [customClipCues, setCustomClipCues] = useState<Record<string, SubtitleCue[]>>(() => {
+    try {
+      const saved = videoId ? localStorage.getItem(`cheat_clip_cues_${videoId}`) : null;
+      return saved ? (JSON.parse(saved) as Record<string, SubtitleCue[]>) : {};
+    } catch {
+      return {};
+    }
+  });
+  // Persist edited subtitle cues automatically so they survive refresh & backend restart
+  useEffect(() => {
+    if (!videoId) return;
+    try {
+      if (Object.keys(customClipCues).length > 0) {
+        localStorage.setItem(`cheat_clip_cues_${videoId}`, JSON.stringify(customClipCues));
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [videoId, customClipCues]);
   const [showCueEditor, setShowCueEditor] = useState<boolean>(false);
   const [animDockTab, setAnimDockTab] = useState<'none' | 'anim' | 'templates' | 'style'>('none');
   const [activeTitlePresetId, setActiveTitlePresetId] = useState<string>('');
@@ -529,7 +547,24 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
   const [titlePaddingScale, setTitlePaddingScale] = useState<number>(1.0);
   const [titleMaxWidthPct, setTitleMaxWidthPct] = useState<number>(88);
   const [previewTitleAnimKey, setPreviewTitleAnimKey] = useState<number>(0);
-  const [customClipRanges, setCustomClipRanges] = useState<Record<string, { start: number; end: number }>>({});
+  const [customClipRanges, setCustomClipRanges] = useState<Record<string, { start: number; end: number }>>(() => {
+    try {
+      const saved = videoId ? localStorage.getItem(`cheat_clip_ranges_${videoId}`) : null;
+      return saved ? (JSON.parse(saved) as Record<string, { start: number; end: number }>) : {};
+    } catch {
+      return {};
+    }
+  });
+  useEffect(() => {
+    if (!videoId) return;
+    try {
+      if (Object.keys(customClipRanges).length > 0) {
+        localStorage.setItem(`cheat_clip_ranges_${videoId}`, JSON.stringify(customClipRanges));
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [videoId, customClipRanges]);
   const [whisperExtendLoading, setWhisperExtendLoading] = useState<boolean>(false);
   const [whisperExtendText, setWhisperExtendText] = useState<string>('');
   const [whisperExtendDoneText, setWhisperExtendDoneText] = useState<string>('');
@@ -6414,21 +6449,19 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                           className="wireframe-caption-text"
                           dir={isArabicChunk ? 'rtl' : 'ltr'}
                           style={{
-                            fontFamily: isArabicChunk
-                              ? `"Noto Naskh Arabic", ${getFontFamilyWithFallback(captionFont)}`
-                              : getFontFamilyWithFallback(captionFont),
+                            fontFamily: getFontFamilyWithFallback(captionFont),
                             fontSize: (() => {
                               const scale = isLandscape ? (320 / 1920) : (320 / 1080);
-                              const px = Math.round(fontSizePx * scale * (isArabicChunk ? 1.35 : 1.0));
+                              const px = Math.round(fontSizePx * scale);
                               const minPx = 4;
                               return `${Math.max(minPx, px)}px`;
                             })(),
-                            fontWeight: isArabicChunk ? 700 : (getFontWeightForFamily(captionFont) as any),
+                            fontWeight: getFontWeightForFamily(captionFont) as any,
                             letterSpacing: isArabicChunk ? '0' : '0.03em',
                             direction: isArabicChunk ? 'rtl' : 'ltr',
                             unicodeBidi: isArabicChunk ? 'isolate' : undefined,
                             textAlign: 'center',
-                            lineHeight: isArabicChunk ? 1.38 : undefined,
+                            lineHeight: isArabicChunk ? 1.2 : undefined,
                             textShadow: '0 0 2px #000, 0 1px 3px rgba(0,0,0,0.95), 0 0 5px rgba(0,0,0,0.8)',
                             display: 'inline-block',
                           }}
@@ -6447,7 +6480,10 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                                     style={{
                                       color,
                                       fontFamily: wordIsArabic ? '"Noto Naskh Arabic", sans-serif' : undefined,
+                                      fontWeight: wordIsArabic ? 700 : undefined,
+                                      fontSize: wordIsArabic ? '1.52em' : undefined,
                                       letterSpacing: wordIsArabic ? '0' : undefined,
+                                      lineHeight: wordIsArabic ? 1.15 : undefined,
                                       transform: isActive ? 'scale(1.08)' : 'scale(1)',
                                       display: 'inline-block',
                                       transition: 'transform 0.08s ease, color 0.08s ease',
