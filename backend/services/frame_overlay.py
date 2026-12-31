@@ -235,7 +235,7 @@ def render_frame_overlay_png(
         )
         img = Image.alpha_composite(img, border_layer)
         draw_main = ImageDraw.Draw(img)
-    if template_id == "desk_monitor":
+    elif template_id == "desk_monitor":
         frame_asset = Path(__file__).resolve().parent.parent / "frames" / "desk-monitor-frame.png"
         if frame_asset.exists():
             dm = Image.open(frame_asset).convert("RGBA")

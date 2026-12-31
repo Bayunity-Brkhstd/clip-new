@@ -64,13 +64,19 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         <div className="app-header-inner">
           <header className="app-header">
             <div className="header-logo">
-              <div>
-                <div className="logo-title-row">
-                  <span className="prompt-marker">&gt;_</span>
-                  <h1 className="logo-title">CHEAT CLIP PRO</h1>
-                  <span className="status-dot" title="Online" />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <img
+                  src="/brkh-logo.svg"
+                  alt="BRKH Studio Clip"
+                  style={{ width: 38, height: 28, display: 'block', flexShrink: 0 }}
+                />
+                <div>
+                  <div className="logo-title-row">
+                    <h1 className="logo-title">BRKH STUDIO CLIP</h1>
+                    <span className="status-dot" title="Online" />
+                  </div>
+                  <p className="header-subtitle">{t.header.subtitle}</p>
                 </div>
-                <p className="header-subtitle">&gt; {t.header.subtitle}</p>
               </div>
             </div>
             <div className="header-nav">
