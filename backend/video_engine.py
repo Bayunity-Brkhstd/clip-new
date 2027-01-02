@@ -1885,21 +1885,39 @@ def _wrap_ass_rtl_arabic(ass_text: str, is_arabic: bool, base_font_size: Optiona
     return "", ass_text
 
 
-def _format_ass_word_font(raw_word: str, escaped_word: str, base_font_name: str, base_font_size: Optional[int] = None) -> str:
-    """Wrap ONLY Arabic words in bold Noto Naskh Arabic with 1.55x optical size parity
-    and balanced outline (\bord2.6) so strokes stay bright white and match Latin display fonts.
-    Non-Arabic words immediately restore the user's selected font, base size, and outline.
+def _format_ass_word_font(
+    raw_word: str,
+    escaped_word: str,
+    base_font_name: str,
+    base_font_size: Optional[int] = None,
+    arabic_font_name: Optional[str] = "Noto Naskh Arabic",
+) -> str:
+    """Wrap ONLY Arabic words in the user-selected Arabic font with optical size parity.
+    Non-Arabic (Latin) words always remain in / restore the user's selected Latin font.
     """
     if _has_arabic_text(raw_word):
         safe_base = (base_font_name or "Outfit").replace("{", "").replace("}", "")
+        ar_choice = (arabic_font_name or "Noto Naskh Arabic").strip()
+        ar_lower = ar_choice.lower()
+        if "droid" in ar_lower or "kufi" in ar_lower:
+            ass_ar_font = "Droid Arabic Kufi"
+            ar_bold = "\\b1" if "bold" in ar_lower else "\\b0"
+            size_mult = 1.18
+            ar_bord = "3.2"
+        else:
+            ass_ar_font = ar_choice.replace("{", "").replace("}", "") or "Noto Naskh Arabic"
+            ar_bold = "\\b1"
+            size_mult = 1.55
+            ar_bord = "2.6"
+
         if base_font_size and base_font_size > 0:
-            ar_fs = max(36, int(round(base_font_size * 1.55)))
+            ar_fs = max(36, int(round(base_font_size * size_mult)))
             return (
-                rf"{{\fnNoto Naskh Arabic\b1\fs{ar_fs}\bord2.6}}"
+                rf"{{\fn{ass_ar_font}{ar_bold}\fs{ar_fs}\bord{ar_bord}}}"
                 + escaped_word
-                + rf"{{\fn{safe_base}\fs{base_font_size}\bord4}}"
+                + rf"{{\fn{safe_base}\b1\fs{base_font_size}\bord4}}"
             )
-        return rf"{{\fnNoto Naskh Arabic\b1\bord2.6}}" + escaped_word + rf"{{\fn{safe_base}\bord4}}"
+        return rf"{{\fn{ass_ar_font}{ar_bold}\bord{ar_bord}}}" + escaped_word + rf"{{\fn{safe_base}\b1\bord4}}"
     return escaped_word
 
 
@@ -2645,6 +2663,7 @@ def generate_ass_file(
     style_preset: str,
     font_name: str,
     output_ass_path: str,
+    arabic_font_name: Optional[str] = "Noto Naskh Arabic",
     target_aspect_ratio: str = "9:16",
     font_size_preset: str = "medium",
     text_case: str = "uppercase",
@@ -2820,10 +2839,18 @@ def generate_ass_file(
             sub_y = int(round(1080 * (1.0 - (effective_sub_pct / 100.0))))
             sub_y = max(40, min(1040, sub_y))
     elif target_aspect_ratio in ("1:1", "4:3", "16:9"):
-        # For non-full letterbox aspect ratios, place subtitle cleanly BELOW the rounded video card & speaker pill
-        lb_sub_pct = 10.5 if target_aspect_ratio == "1:1" else (15.0 if target_aspect_ratio == "4:3" else 18.0)
-        sub_y = int(round(1920 * (1.0 - (lb_sub_pct / 100.0))))
-        sub_y = max(content_bot + est_sub_h + 48, min(1860, sub_y))
+        # For non-full letterbox aspect ratios, default cleanly below the rounded card & speaker pill,
+        # while still allowing the user to freely reposition vertically via subtitle_position_mode / sliders.
+        if subtitle_position_mode == "center":
+            sub_y = int(round(1920 * (subtitle_center_y_percent / 100.0)))
+            sub_y = max(60, min(1860, sub_y))
+        elif subtitle_y_percent is not None:
+            sub_y = int(round(1920 * (1.0 - (float(subtitle_y_percent) / 100.0))))
+            sub_y = max(60, min(1880, sub_y))
+        else:
+            lb_sub_pct = 10.5 if target_aspect_ratio == "1:1" else (15.0 if target_aspect_ratio == "4:3" else 18.0)
+            sub_y = int(round(1920 * (1.0 - (lb_sub_pct / 100.0))))
+            sub_y = max(content_bot + est_sub_h + 48, min(1860, sub_y))
     elif subtitle_position_mode == "center":
         sub_y = int(round(1920 * (subtitle_center_y_percent / 100.0)))
         sub_y = max(content_top + 40, min(content_bot - 40, sub_y))
@@ -3097,6 +3124,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                             escape_ass_text(w if _has_arabic_text(w) else apply_text_case(w, text_case)),
                             font_name,
                             sub_font_size,
+                            arabic_font_name,
                         )
                         for w in lw
                     ]
@@ -3128,6 +3156,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                                 escape_ass_text(w if _has_arabic_text(w) else apply_text_case(w, text_case)),
                                 font_name,
                                 sub_font_size,
+                                arabic_font_name,
                             )
                             if word_cursor == active_idx:
                                 line_parts.append(r"{\c" + highlight_color + r"\3c" + outline_color + r"}" + w_txt + r"{\c" + primary_color + r"\3c" + outline_color + r"}")
@@ -3149,11 +3178,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             raw_text = clean_caption_text(w.get("word", "").strip())
             if not raw_text:
                 continue
-            w_text = escape_ass_text(apply_text_case(raw_text, text_case))
+            escaped_w = escape_ass_text(raw_text if _has_arabic_text(raw_text) else apply_text_case(raw_text, text_case))
+            w_text = _format_ass_word_font(raw_text, escaped_w, font_name, sub_font_size, arabic_font_name)
             sub_off = float(subtitle_offset_seconds or 0.0)
             st = max(0.0, float(w.get("start", 0.0)) + sub_off)
             et = max(st + 0.15, float(w.get("end", st + 0.25)) + sub_off)
-            valid_words.append({"word_text": w_text, "start": st, "end": et, "raw": w})
+            valid_words.append({"word_text": w_text, "raw_text": raw_text, "start": st, "end": et, "raw": w})
 
         valid_words.sort(key=lambda x: x["start"])
 

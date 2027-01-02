@@ -17,6 +17,7 @@ class RenderSettingsModel(BaseModel):
     subtitles_enabled: Optional[bool] = True
     caption_style: str = "viral_pop"
     caption_font: str = "Outfit"
+    arabic_font: Optional[str] = "Noto Naskh Arabic"
     title_font: Optional[str] = "Outfit"
     font_size: str = "medium"
     title_font_size: Optional[str] = "medium"

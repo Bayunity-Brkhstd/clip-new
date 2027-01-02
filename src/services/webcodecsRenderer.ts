@@ -39,6 +39,7 @@ export interface WebCodecsRenderOptions {
   captionChunks?: CaptionChunk[];
   captionStyle?: CaptionStyle | string;
   captionFont?: string;
+  arabicFont?: string;
   fontSizePx?: number;
   textCase?: string;
   subtitleYPercent?: number;
@@ -748,7 +749,8 @@ function drawCaptionsOnCanvas(
   yPercent: number = 21,
   textCase: string = 'uppercase',
   positionMode: SubtitlePositionMode = 'bottom',
-  centerYPercent: number = 50
+  centerYPercent: number = 50,
+  arabicFont: string = 'Noto Naskh Arabic'
 ) {
   if (!chunks || !chunks.length || !style || style === 'none') return;
 
@@ -790,16 +792,22 @@ function drawCaptionsOnCanvas(
     wordProgress = 1.0;
   }
 
-  // 3. Compute position and font sizing (auto-switch to Noto Naskh Arabic + RTL when Arabic detected or manually toggled ON)
+  // 3. Compute position and font sizing (Arabic words use user-selected arabicFont, Latin words keep fontFamily)
   const chunkRawText = activeChunk.words.map(w => w.text).join(' ');
   const isArabicLine = activeChunk.isRtl ?? hasArabicText(chunkRawText);
   const scaleFactor = canvasWidth / 1080;
   const fontSize = Math.max(26, Math.round(baseFontSizePx * scaleFactor));
-  const effectiveFontFamily = `${getFontFamilyWithFallback(fontFamily)}, "Noto Naskh Arabic"`;
-  const fontStr = `${getFontWeightForFamily(fontFamily)} ${fontSize}px ${effectiveFontFamily}`;
+  const latinFontStr = `${getFontWeightForFamily(fontFamily)} ${fontSize}px ${getFontFamilyWithFallback(fontFamily)}`;
+  const isDroidKufi = /droid|kufi/i.test(arabicFont || '');
+  const isArabicBold = !isDroidKufi || /bold/i.test(arabicFont || '');
+  const arabicFamily = isDroidKufi
+    ? (isArabicBold ? '"Droid Arabic Kufi Bold", "Droid Arabic Kufi", sans-serif' : '"Droid Arabic Kufi", sans-serif')
+    : '"Noto Naskh Arabic", sans-serif';
+  const arabicFontSize = Math.max(26, Math.round(fontSize * (isDroidKufi ? 1.18 : 1.52)));
+  const arabicFontStr = `${isArabicBold ? 700 : 400} ${arabicFontSize}px ${arabicFamily}`;
 
   ctx.save();
-  ctx.font = fontStr;
+  ctx.font = latinFontStr;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if ('direction' in ctx) {
@@ -814,12 +822,17 @@ function drawCaptionsOnCanvas(
   }
   const centerX = canvasWidth / 2;
 
-  // 4. Measure words to horizontally center the line
-  const formattedWords = activeChunk.words.map(w =>
-    hasArabicText(w.text) ? w.text : applyLetterCase(w.text, textCase)
+  // 4. Measure each word using its own font (Arabic vs Latin) to horizontally center the line
+  const wordIsArabic = activeChunk.words.map(w => hasArabicText(w.text));
+  const formattedWords = activeChunk.words.map((w, idx) =>
+    wordIsArabic[idx] ? w.text : applyLetterCase(w.text, textCase)
   );
+  ctx.font = latinFontStr;
   const spaceWidth = ctx.measureText(' ').width;
-  const wordMetrics = formattedWords.map(txt => ctx.measureText(txt).width);
+  const wordMetrics = formattedWords.map((txt, idx) => {
+    ctx.font = wordIsArabic[idx] ? arabicFontStr : latinFontStr;
+    return ctx.measureText(txt).width;
+  });
   const totalLineWidth = wordMetrics.reduce((a, b) => a + b, 0) + (formattedWords.length - 1) * spaceWidth;
 
   // RTL: start on the right edge and step leftward so Arabic animates naturally right-to-left
@@ -851,6 +864,7 @@ function drawCaptionsOnCanvas(
     }
 
     ctx.save();
+    ctx.font = wordIsArabic[i] ? arabicFontStr : latinFontStr;
     ctx.translate(wordCenterX, subY);
     if (popScale !== 1.0) {
       ctx.scale(popScale, popScale);
@@ -1089,6 +1103,7 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     captionChunks,
     captionStyle = 'viral_pop',
     captionFont = 'Outfit',
+    arabicFont = 'Noto Naskh Arabic',
     fontSizePx = 75,
     textCase = 'uppercase',
     subtitleYPercent = 21,
@@ -1237,10 +1252,15 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     // ignore
   }
 
-  // Ensure bundled Arabic font is loaded when Arabic subtitles are present
+  // Ensure bundled Arabic fonts are loaded when Arabic subtitles are present
   if (typeof document !== 'undefined' && document.fonts && captionChunks?.some(c => c.words.some(w => hasArabicText(w.text)))) {
     try {
-      await document.fonts.load('700 48px "Noto Naskh Arabic"');
+      const arLoadTargets = /droid|kufi/i.test(arabicFont || '')
+        ? (/bold/i.test(arabicFont || '')
+            ? ['700 48px "Droid Arabic Kufi Bold"', '700 48px "Droid Arabic Kufi"']
+            : ['400 48px "Droid Arabic Kufi"'])
+        : ['700 48px "Noto Naskh Arabic"'];
+      await Promise.all(arLoadTargets.map(spec => document.fonts.load(spec)));
     } catch {
       // ignore font load error
     }
@@ -1916,14 +1936,9 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
     );
 
     // Draw Bouncing Subtitles Overlay (Strict check: only when subtitles are enabled and style is not none)
-    // For non-full letterbox ratios (1:1, 4:3, 16:9), place subtitle cleanly below the rounded card & speaker pill
+    // Honor user-chosen subtitle position across ALL aspect ratios (including 1:1, 4:3, 16:9 letterbox)
     const isSubtitleActive = Boolean(subtitlesEnabled) && captionStyle !== 'none' && Boolean(captionChunks?.length);
     if (isSubtitleActive) {
-      const isLetterbox = aspectRatio === '1:1' || aspectRatio === '4:3' || aspectRatio === '16:9';
-      const effectiveSubY = isLetterbox
-        ? (aspectRatio === '1:1' ? 10.5 : aspectRatio === '4:3' ? 15.0 : 18.0)
-        : subtitleYPercent;
-      const effectiveSubMode: SubtitlePositionMode = isLetterbox ? 'bottom' : subtitlePositionMode;
       drawCaptionsOnCanvas(
         ctx,
         captionChunks,
@@ -1933,10 +1948,11 @@ export async function renderClipWebCodecs(options: WebCodecsRenderOptions): Prom
         captionStyle,
         captionFont,
         fontSizePx,
-        effectiveSubY,
+        subtitleYPercent,
         textCase,
-        effectiveSubMode,
-        subtitleCenterYPercent
+        subtitlePositionMode,
+        subtitleCenterYPercent,
+        arabicFont
       );
     }
 

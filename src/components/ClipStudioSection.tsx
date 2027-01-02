@@ -303,6 +303,7 @@ export interface StudioPreferences {
   titlePosition?: TitlePosition;
   captionStyle?: CaptionStyle;
   captionFont?: CaptionFont;
+  arabicFont?: string;
   titleFont?: CaptionFont;
   fontSize?: FontSizeOption;
   fontSizePx?: number;
@@ -375,6 +376,7 @@ export const DEFAULT_STUDIO_PREFS: Required<StudioPreferences> = {
   titlePosition: 'auto',
   captionStyle: 'viral_pop',
   captionFont: 'Outfit',
+  arabicFont: 'Noto Naskh Arabic',
   titleFont: 'Outfit',
   fontSize: 'medium',
   fontSizePx: 75,
@@ -471,6 +473,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
     return cap !== 'none' ? cap : 'viral_pop';
   });
   const [captionFont, setCaptionFont] = useState<CaptionFont>(() => getSavedStudioPreferences().captionFont ?? DEFAULT_STUDIO_PREFS.captionFont);
+  const [arabicFont, setArabicFont] = useState<string>(() => getSavedStudioPreferences().arabicFont ?? DEFAULT_STUDIO_PREFS.arabicFont);
   const [titleFont, setTitleFont] = useState<CaptionFont>(() => getSavedStudioPreferences().titleFont ?? DEFAULT_STUDIO_PREFS.titleFont);
   const [fontSize, setFontSize] = useState<FontSizeOption>(() => getSavedStudioPreferences().fontSize ?? DEFAULT_STUDIO_PREFS.fontSize);
   const [fontSizePx, setFontSizePx] = useState<number>(() => getSavedStudioPreferences().fontSizePx ?? DEFAULT_STUDIO_PREFS.fontSizePx);
@@ -1874,33 +1877,33 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
     if (ratio === '1:1') {
       return {
         maxTitleY: lines >= 4 ? 12.5 : lines === 3 ? 13.5 : lines === 2 ? 15.0 : 18.0,
-        maxSubY: 50.0,
+        maxSubY: 85.0,
       };
     }
     if (ratio === '4:3') {
       return {
         maxTitleY: lines >= 4 ? 19.5 : lines === 3 ? 20.5 : lines === 2 ? 22.0 : 25.0,
-        maxSubY: 50.0,
+        maxSubY: 85.0,
       };
     }
     if (ratio === '16:9') {
       return {
         maxTitleY: lines >= 4 ? 24.5 : lines === 3 ? 25.5 : lines === 2 ? 27.0 : 30.0,
-        maxSubY: 50.0,
+        maxSubY: 85.0,
       };
     }
     return {
       maxTitleY: 45.0,
-      maxSubY: 50.0,
+      maxSubY: 85.0,
     };
   };
 
   const getCenterBounds = (ratio: AspectRatioOption) => {
-    if (ratio === '16:9_landscape') return { min: 20, max: 80 };
-    if (ratio === '16:9') return { min: 38, max: 62 };
-    if (ratio === '4:3') return { min: 34, max: 66 };
-    if (ratio === '1:1') return { min: 28, max: 72 };
-    return { min: 25, max: 75 };
+    if (ratio === '16:9_landscape') return { min: 10, max: 90 };
+    if (ratio === '16:9') return { min: 10, max: 90 };
+    if (ratio === '4:3') return { min: 10, max: 90 };
+    if (ratio === '1:1') return { min: 10, max: 90 };
+    return { min: 10, max: 90 };
   };
 
   // Preview framing dimensions (adapts dynamically for True Landscape vs Vertical)
@@ -1997,6 +2000,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
       titlePosition,
       captionStyle,
       captionFont,
+      arabicFont,
       titleFont,
       fontSize,
       fontSizePx,
@@ -2036,6 +2040,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
     titlePosition,
     captionStyle,
     captionFont,
+    arabicFont,
     titleFont,
     fontSize,
     fontSizePx,
@@ -2072,6 +2077,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
     setCaptionStyle(DEFAULT_STUDIO_PREFS.captionStyle);
     setLastActiveCaptionStyle(DEFAULT_STUDIO_PREFS.captionStyle);
     setCaptionFont(DEFAULT_STUDIO_PREFS.captionFont);
+    setArabicFont(DEFAULT_STUDIO_PREFS.arabicFont);
     setTitleFont(DEFAULT_STUDIO_PREFS.titleFont);
     setFontSize(DEFAULT_STUDIO_PREFS.fontSize);
     setFontSizePx(DEFAULT_STUDIO_PREFS.fontSizePx);
@@ -2151,6 +2157,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
       subtitlesEnabled: captionStyle !== 'none',
       captionStyle,
       captionFont,
+      arabicFont,
       fontSize,
       fontSizePx,
       textCase,
@@ -3449,9 +3456,9 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                     </div>
                   </div>
 
-                  {/* Subtitle Font Pills List */}
+                  {/* Subtitle Font Pills List (Latin) */}
                   <div className="toggle-pill-group" style={{ flexWrap: 'wrap', width: '100%' }}>
-                    {availableFonts.map(font => (
+                    {availableFonts.filter(f => !/noto naskh arabic|droid arabic kufi/i.test(f.name)).map(font => (
                       <button
                         key={`sub-font-${font.name}`}
                         type="button"
@@ -3467,6 +3474,57 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                         {font.is_custom && <span style={{ marginLeft: '4px', fontSize: '0.62rem', opacity: 0.85, color: '#fbbf24' }}>[*]</span>}
                       </button>
                     ))}
+                  </div>
+
+                  {/* Dedicated Arabic Font Selector Section */}
+                  <div style={{ marginTop: '0.85rem', paddingTop: '0.7rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                    <div className="font-section-header" style={{ marginBottom: '0.45rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                        <span className="sub-toggle-label" style={{ margin: 0, fontWeight: 600, color: '#fbbf24' }}>
+                          // Pilihan Font Arab
+                        </span>
+                        <span className="badge" style={{ fontSize: '0.68rem', padding: '0.1rem 0.45rem', opacity: 0.9, borderColor: 'rgba(251,191,36,0.35)', color: '#fbbf24' }}>
+                          {arabicFont}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="toggle-pill-group" style={{ flexWrap: 'wrap', width: '100%' }}>
+                      {[
+                        { id: 'Noto Naskh Arabic', label: 'Noto Naskh Arabic', sample: 'بِسْمِ اللّٰهِ', family: '"Noto Naskh Arabic", sans-serif', weight: 700 },
+                        { id: 'Droid Arabic Kufi', label: 'Droid Kufi Regular', sample: 'بسم الله', family: '"Droid Arabic Kufi", sans-serif', weight: 400 },
+                        { id: 'Droid Arabic Kufi Bold', label: 'Droid Kufi Bold', sample: 'بسم الله', family: '"Droid Arabic Kufi Bold", "Droid Arabic Kufi", sans-serif', weight: 700 },
+                      ].map(arFont => (
+                        <button
+                          key={`ar-font-${arFont.id}`}
+                          type="button"
+                          className={`pill-btn ${arabicFont === arFont.id ? 'active' : ''}`}
+                          onClick={() => setArabicFont(arFont.id)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.45rem',
+                            fontSize: '0.78rem',
+                          }}
+                        >
+                          <span>{arFont.label}</span>
+                          <span
+                            dir="rtl"
+                            style={{
+                              fontFamily: arFont.family,
+                              fontWeight: arFont.weight,
+                              fontSize: '0.92rem',
+                              lineHeight: 1,
+                              opacity: 0.9,
+                            }}
+                          >
+                            {arFont.sample}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    <p style={{ margin: '0.35rem 0 0', fontSize: '0.68rem', color: 'var(--text-muted)', lineHeight: 1.35 }}>
+                      Khusus kata berbahasa Arab saat render &amp; preview. Kata Latin tetap memakai font <strong>{captionFont}</strong>.
+                    </p>
                   </div>
 
                   {/* Subtitle Font Drag & Drop Dropzone */}
@@ -6413,30 +6471,19 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                 {/* Subtitle Overlay with Real-time Up/Down Position & Scaled Font */}
                 {captionStyle !== 'none' && (
                   <div
-                    className={`wireframe-caption-overlay style-${captionStyle}${!(aspectRatio === '1:1' || aspectRatio === '4:3' || aspectRatio === '16:9') && subtitlePositionMode === 'center' ? ' mode-center' : ''}`}
+                    className={`wireframe-caption-overlay style-${captionStyle}${subtitlePositionMode === 'center' ? ' mode-center' : ''}`}
                     style={{
-                      ...((aspectRatio === '1:1' || aspectRatio === '4:3' || aspectRatio === '16:9')
+                      ...(subtitlePositionMode === 'center'
                         ? {
-                            bottom:
-                              aspectRatio === '1:1'
-                                ? '10.5%'
-                                : aspectRatio === '4:3'
-                                  ? '15.0%'
-                                  : '18.0%',
+                            top: `${safeSubCenterY}%`,
+                            bottom: 'auto',
+                            transform: 'translateY(-50%)',
+                          }
+                        : {
+                            bottom: `${safeSubtitleY}%`,
                             top: 'auto',
                             transform: 'none',
-                          }
-                        : subtitlePositionMode === 'center'
-                          ? {
-                              top: `${safeSubCenterY}%`,
-                              bottom: 'auto',
-                              transform: 'translateY(-50%)',
-                            }
-                          : {
-                              bottom: `${safeSubtitleY}%`,
-                              top: 'auto',
-                              transform: 'none',
-                            }),
+                          }),
                       zIndex: 35,
                       pointerEvents: 'none',
                     }}
@@ -6472,6 +6519,12 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                               const currentStyle = CAPTION_STYLE_CONFIG[captionStyle] || CAPTION_STYLE_CONFIG.viral_pop;
                               const color = isActive ? currentStyle.highlight : '#ffffff';
                               const wordIsArabic = hasArabicText(w.text);
+                              const isDroidKufi = /droid|kufi/i.test(arabicFont || '');
+                              const isArabicBold = !isDroidKufi || /bold/i.test(arabicFont || '');
+                              const arPreviewFamily = isDroidKufi
+                                ? (isArabicBold ? '"Droid Arabic Kufi Bold", "Droid Arabic Kufi", sans-serif' : '"Droid Arabic Kufi", sans-serif')
+                                : '"Noto Naskh Arabic", sans-serif';
+                              const arPreviewSize = isDroidKufi ? '1.18em' : '1.52em';
                               return (
                                 <React.Fragment key={idx}>
                                   {idx > 0 && (w.lineBreakBefore ? <br /> : ' ')}
@@ -6479,9 +6532,9 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                                     dir={wordIsArabic ? 'rtl' : undefined}
                                     style={{
                                       color,
-                                      fontFamily: wordIsArabic ? '"Noto Naskh Arabic", sans-serif' : undefined,
-                                      fontWeight: wordIsArabic ? 700 : undefined,
-                                      fontSize: wordIsArabic ? '1.52em' : undefined,
+                                      fontFamily: wordIsArabic ? arPreviewFamily : undefined,
+                                      fontWeight: wordIsArabic ? (isArabicBold ? 700 : 400) : undefined,
+                                      fontSize: wordIsArabic ? arPreviewSize : undefined,
                                       letterSpacing: wordIsArabic ? '0' : undefined,
                                       lineHeight: wordIsArabic ? 1.15 : undefined,
                                       transform: isActive ? 'scale(1.08)' : 'scale(1)',
@@ -6516,7 +6569,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                   </div>
                 )}
 
-                {/* Real-time Watermark Overlay */}
+                {/* Real-time Watermark Overlay (rendered strictly ABOVE frame & video overlays) */}
                 {watermarkEnabled && (
                   <div
                     className="wireframe-watermark-overlay"
@@ -6525,7 +6578,7 @@ export const ClipStudioSection: React.FC<ClipStudioSectionProps> = ({
                       top: `${watermarkY}%`,
                       transform: 'translate(-50%, -50%)',
                       opacity: watermarkOpacity / 100,
-                      zIndex: 25,
+                      zIndex: 42,
                       pointerEvents: 'none',
                       userSelect: 'none',
                     }}

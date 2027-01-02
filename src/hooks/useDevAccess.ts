@@ -13,20 +13,7 @@ export function useDevAccess({ result, workflowTab, setWorkflowTab }: UseDevAcce
 
   const DEV_PASSCODE = ((import.meta.env as any)?.VITE_DEV_PASSCODE || 'cheatclipdev').trim();
 
-  const [isDevUnlocked, setIsDevUnlocked] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    if (isLocalhost) return true;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('dev') === '1' || params.get('admin') === '1' || params.get('clipper') === 'open') {
-      try { localStorage.setItem('cheat_clip_dev_access', 'true'); } catch {}
-      return true;
-    }
-    try {
-      return localStorage.getItem('cheat_clip_dev_access') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [isDevUnlocked, setIsDevUnlocked] = useState<boolean>(true);
 
   const [showClipperMaintenanceModal, setShowClipperMaintenanceModal] = useState<boolean>(false);
   const [showPasscodeDialog, setShowPasscodeDialog] = useState<boolean>(false);
@@ -64,10 +51,6 @@ export function useDevAccess({ result, workflowTab, setWorkflowTab }: UseDevAcce
   };
 
   const handleNavigateToClipper = () => {
-    if (!isLocalhost && !isDevUnlocked) {
-      setShowClipperMaintenanceModal(true);
-      return;
-    }
     if (result) {
       setWorkflowTab('clipper');
     }

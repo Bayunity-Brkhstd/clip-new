@@ -207,6 +207,7 @@ export interface RenderSettings {
   subtitlesEnabled?: boolean;
   captionStyle: CaptionStyle;
   captionFont: CaptionFont;
+  arabicFont?: string;
   fontSize: FontSizeOption;
   fontSizePx?: number;
   textCase: TextCaseOption;
